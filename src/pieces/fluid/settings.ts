@@ -122,6 +122,40 @@ export interface FluidSettings {
     /** Gradient for clockwise (negative) rotation. */
     negative: [string, string, string];
   };
+  /**
+   * A rising smoke plume: a hot, smoky source near the bottom whose heat
+   * lifts the fluid (Boussinesq buoyancy). Off in every preset but Plume.
+   */
+  plume: {
+    enabled: boolean;
+    /** Upward pull per unit of temperature: how hard heat rises. */
+    buoyancy: number;
+    /** Downward pull per unit of smoke: how heavy the smoke is. */
+    weight: number;
+    /** Fraction of heat lost to the cooler surroundings per second. */
+    cooling: number;
+    /** Heat fed in per second at the source. */
+    heat: number;
+    /** Smoke fed in per second at the source. */
+    smoke: number;
+    /** Upward push of the source's jet. */
+    jet: number;
+    /** Source centre: x as a fraction of the width, y as a fraction of the height. */
+    x: number;
+    y: number;
+    radius: number;
+    /** Sideways sway of the source and its jet. */
+    wobble: number;
+    wobbleSpeed: number;
+    /** Height of the band under the top edge where smoke and heat fade out. */
+    vent: number;
+    /** Colour of cool smoke. */
+    smokeColor: string;
+    /** Gradient from warm to hot that colours the dye by temperature. */
+    hot: [string, string, string];
+    /** How strongly temperature colours the dye layer. */
+    tint: number;
+  };
   post: {
     background: string;
     /** Secondary colour for the soft background gradient. */
@@ -200,6 +234,23 @@ export const SCHEMA: Record<string, ParamSpec> = {
   'vorticity.positive': palette('positive gradient', 3, 3),
   'vorticity.negative': palette('negative gradient', 3, 3),
 
+  'plume.enabled': bool('enabled'),
+  'plume.buoyancy': num(0, 4, 0.01, 'buoyancy (heat lift)'),
+  'plume.weight': num(0, 2, 0.01, 'smoke weight'),
+  'plume.cooling': num(0, 3, 0.01, 'ambient cooling'),
+  'plume.heat': num(0, 20, 0.1, 'heat'),
+  'plume.smoke': num(0, 10, 0.01, 'smoke'),
+  'plume.jet': num(0, 10, 0.01, 'jet'),
+  'plume.x': num(0.05, 0.95, 0.01, 'source x'),
+  'plume.y': num(0.01, 0.5, 0.01, 'source height'),
+  'plume.radius': num(0.005, 0.15, 0.001, 'source radius'),
+  'plume.wobble': num(0, 1, 0.01, 'wobble'),
+  'plume.wobbleSpeed': num(0, 3, 0.01, 'wobble speed'),
+  'plume.vent': num(0, 0.5, 0.01, 'vent height'),
+  'plume.smokeColor': color('smoke colour'),
+  'plume.hot': palette('hot gradient', 3, 3),
+  'plume.tint': num(0, 1, 0.01, 'temperature tint'),
+
   'post.background': color('background'),
   'post.backgroundGlow': color('background glow'),
   'post.exposure': num(0.1, 4, 0.01, 'exposure'),
@@ -215,6 +266,7 @@ export const SCHEMA: Record<string, ParamSpec> = {
 /**
  * The base every preset patches: deep blue-black, teal and plum dye and copper/teal vorticity glow.
  * The particle trails layer is off here; presets that show particles switch it on.
+ * The plume (buoyancy and its heat source) is off too; only the Plume preset uses it.
  */
 export const DEFAULT_SETTINGS: FluidSettings = {
   seed: 7,
@@ -284,6 +336,24 @@ export const DEFAULT_SETTINGS: FluidSettings = {
     contrast: 1.6,
     positive: ['#2a1206', '#b8612a', '#f0b27a'],
     negative: ['#04161c', '#1f7d86', '#8fdcd4'],
+  },
+  plume: {
+    enabled: false,
+    buoyancy: 1,
+    weight: 0.15,
+    cooling: 0.5,
+    heat: 4,
+    smoke: 1.5,
+    jet: 1,
+    x: 0.5,
+    y: 0.06,
+    radius: 0.03,
+    wobble: 0.4,
+    wobbleSpeed: 0.6,
+    vent: 0.15,
+    smokeColor: '#1f4fa8',
+    hot: ['#1fae4a', '#ff6a1a', '#ffe66b'],
+    tint: 1,
   },
   post: {
     background: '#05060b',

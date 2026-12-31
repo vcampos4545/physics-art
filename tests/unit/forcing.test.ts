@@ -89,4 +89,65 @@ describe('forcing', () => {
     f.update(s, 0, 1 / 60, 1.6, still);
     expect(f.dyeSources).toHaveLength(0);
   });
+
+  test('the plume is off by default and adds nothing', () => {
+    const f = new Forcing(2);
+    f.update(DEFAULT_SETTINGS, 4, 1 / 60, 1.6, still);
+    expect(f.plume).toBeNull();
+    expect(f.dyeSources).toHaveLength(DEFAULT_SETTINGS.forcing.stirrers);
+    expect(f.spawnCount).toBe(DEFAULT_SETTINGS.forcing.stirrers);
+  });
+
+  test('the plume source follows its settings and feeds smoke-coloured dye', () => {
+    const f = new Forcing(2);
+    const s = cloneSettings(DEFAULT_SETTINGS);
+    s.plume.enabled = true;
+    s.forcing.stirrers = 0;
+    f.update(s, 4, 1 / 60, 1.6, still);
+    const p = f.plume!;
+    expect(p).not.toBeNull();
+    expect(p.buoyancy).toBeCloseTo(s.plume.buoyancy * 0.1, 10);
+    expect(p.weight).toBeCloseTo(s.plume.weight * 0.1, 10);
+    expect(p.y).toBe(s.plume.y);
+    expect(p.radius).toBe(s.plume.radius);
+    expect(p.smoke).toBe(s.plume.smoke);
+    expect(p.heat).toBeGreaterThan(0);
+    expect(p.jetY).toBeGreaterThan(0);
+    expect(p.ventStart).toBeCloseTo(1 - s.plume.vent, 10);
+    expect(f.dyeSources).toHaveLength(1);
+    expect(f.dyeSources[0].amount).toBeCloseTo(s.plume.smoke / 60, 10);
+    expect(f.spawnCount).toBe(1);
+  });
+
+  test('the plume source wobbles around its home, and holds still without wobble', () => {
+    const f = new Forcing(6);
+    const s = cloneSettings(DEFAULT_SETTINGS);
+    s.plume.enabled = true;
+    const width = 1.6;
+    const xs: number[] = [];
+    for (let t = 0; t < 60; t += 0.5) {
+      const p = f.plumeSource(s, t, width);
+      xs.push(p.x);
+      expect(Math.abs(p.x - s.plume.x * width)).toBeLessThanOrEqual(2 * s.plume.wobble * s.plume.radius + 1e-9);
+      expect(Math.abs(Math.atan2(p.jetX, p.jetY))).toBeLessThan(0.5);
+      expect(p.jetY).toBeGreaterThan(0);
+    }
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(0.5 * s.plume.wobble * s.plume.radius);
+    s.plume.wobble = 0;
+    const still0 = f.plumeSource(s, 1, width);
+    const still1 = f.plumeSource(s, 9, width);
+    expect(still0.x).toBe(still1.x);
+    expect(still0.jetX).toBe(0);
+    expect(still0.heat).toBe(still1.heat);
+  });
+
+  test('the stirrers, the pointer and the plume never overflow the dye sources', () => {
+    const f = new Forcing(2);
+    const s = cloneSettings(DEFAULT_SETTINGS);
+    s.plume.enabled = true;
+    s.forcing.stirrers = 8;
+    f.update(s, 0, 1 / 60, 1.6, { active: true, x: 0.5, y: 0.5, vx: 0.3, vy: 0 });
+    expect(f.dyeSources.length).toBeLessThanOrEqual(9);
+    expect(f.forces.stirrerCount).toBeLessThanOrEqual(8);
+  });
 });

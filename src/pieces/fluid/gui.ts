@@ -8,6 +8,7 @@ const SECTIONS: Array<{ prefix: string; title: string; open: boolean }> = [
   { prefix: 'dye', title: 'Dye layer', open: false },
   { prefix: 'particles', title: 'Particle trails', open: false },
   { prefix: 'vorticity', title: 'Vorticity layer', open: false },
+  { prefix: 'plume', title: 'Plume (rising smoke)', open: false },
   { prefix: 'sim', title: 'Simulation', open: false },
   { prefix: 'forcing', title: 'Forcing', open: false },
   { prefix: 'post', title: 'Look', open: false },

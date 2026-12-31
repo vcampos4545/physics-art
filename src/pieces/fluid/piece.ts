@@ -187,13 +187,23 @@ export class FluidPiece {
     this.time += dt;
     this.stats.simTime = this.time;
     this.forcing.update(s, this.time, dt, solver.width, this.pointer);
-    solver.step(this.forcing.forces, { scheme: s.sim.advection, pressureIterations: Math.round(s.sim.pressureIterations) });
+    const plume = this.forcing.plume;
+    solver.step(this.forcing.forces, {
+      scheme: s.sim.advection,
+      pressureIterations: Math.round(s.sim.pressureIterations),
+      plume,
+    });
+    if (plume) {
+      solver.injectHeat(plume, dt);
+      solver.advectHeat(dt, s.sim.advection, Math.exp(-s.plume.cooling * dt), Math.exp(-s.dye.dissipation * dt));
+    }
 
     const needsDye = s.dye.enabled || (s.particles.enabled && s.particles.colorMode === 'dye');
     if (needsDye) {
       solver.injectDye(this.forcing.dyeSources);
       solver.advectDye(dt, s.sim.advection, Math.exp(-s.dye.dissipation * dt));
     }
+    if (plume) solver.vent(plume, dt);
     if (s.particles.enabled) {
       const p = s.particles;
       this.palette.fill(0).set(packPalette(p.palette, MAX_PALETTE));

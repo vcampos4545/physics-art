@@ -9,6 +9,9 @@ import { PRECISION, SAMPLING } from './common';
  *   3 multiply   base * mix(1, P/A, A*o)
  *   4 soft-light mix(base, softLight(base, P/A), A*o)
  * A second output collects each layer's glow share for the bloom pass.
+ * With the plume on, the dye is coloured by temperature: hot fluid takes the
+ * warm-to-hot gradient and glows, cooling fluid fades back to the smoke's own
+ * colour.
  */
 export const COMPOSITE = PRECISION + SAMPLING + /* glsl */ `
 uniform sampler2D uDye;
@@ -26,6 +29,9 @@ uniform vec3 uNegative[3];
 uniform float uSensitivity;
 uniform float uContrast;
 uniform float uTrailContrast;
+uniform sampler2D uHeat;
+uniform float uHeatTint;   // 0 when the plume is off
+uniform vec3 uHot[3];
 in vec2 vUv;
 layout(location = 0) out vec4 oColor;
 layout(location = 1) out vec4 oGlow;
@@ -46,6 +52,18 @@ vec4 layerSample(int id, float intensity) {
   if (id == 0) {
     vec3 d = max(texture(uDye, vUv).rgb, 0.0);
     vec3 P = 1.0 - exp(-d * intensity);
+    if (uHeatTint > 0.0) {
+      vec3 h = max(texture(uHeat, vUv).rgb, 0.0);
+      float t = 1.0 - exp(-h.r);
+      // The tag picks each filament's hue along the gradient. As a filament
+      // cools its hue slides back to the first stop, then into the smoke, so
+      // hot colours fade through it (orange, then green, then blue) rather
+      // than mixing with the smoke into a muddy middle.
+      float tag = smoothstep(0.25, 0.75, clamp(h.b / max(h.r, 1e-4), 0.0, 1.0));
+      vec3 hue = mix(uHot[0], gradient3(uHot, tag), smoothstep(0.15, 0.6, t));
+      vec3 hot = hue * (1.0 - exp(-0.9 * h.r * intensity));
+      P = mix(P, hot, uHeatTint * smoothstep(0.06, 0.35, t));
+    }
     return vec4(P, max(max(P.r, P.g), P.b));
   }
   if (id == 1) {

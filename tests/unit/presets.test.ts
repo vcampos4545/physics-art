@@ -28,10 +28,47 @@ describe('presets', () => {
     expect(DEFAULT_SETTINGS.particles.enabled).toBe(false);
   });
 
-  test('every preset resolves exactly as it did before the default changed', () => {
+  test('every older preset resolves exactly as it did before, with the plume off', () => {
     // Snapshot of every resolved preset taken while Nocturne was the default and
-    // the base settings had particles on.
-    expect(Object.fromEntries(resolved.map(([p, s]) => [p.id, s]))).toEqual(before);
+    // the base settings had particles on, before the plume existed. Each older
+    // preset must match it, plus a plume section left at the off defaults.
+    const older = resolved.filter(([p]) => p.id in before);
+    expect(older.map(([p]) => p.id)).toEqual(Object.keys(before));
+    for (const [p, s] of older) {
+      const { plume, ...rest } = s;
+      expect(rest, p.id).toEqual(before[p.id as keyof typeof before]);
+      expect(plume, p.id).toEqual(DEFAULT_SETTINGS.plume);
+      expect(plume.enabled, p.id).toBe(false);
+      expect(PRESETS.find((q) => q.id === p.id)!.settings.plume, p.id).toBeUndefined();
+    }
+  });
+
+  test('the plume is off in the base settings and on only in Plume', () => {
+    expect(DEFAULT_SETTINGS.plume.enabled).toBe(false);
+    expect(resolved.filter(([, s]) => s.plume.enabled).map(([p]) => p.id)).toEqual(['plume']);
+  });
+
+  test('Plume is rising smoke: buoyant heat and smoke fed from the bottom centre, coloured hot inside cool', () => {
+    const s = resolvePreset(findPreset('plume'));
+    expect(findPreset('plume').name).toBe('Plume');
+    expect(validateSettings(s)).toEqual([]);
+    expect(s.plume.buoyancy).toBeGreaterThan(s.plume.weight);
+    expect(s.plume.heat).toBeGreaterThan(0);
+    expect(s.plume.smoke).toBeGreaterThan(0);
+    expect(s.plume.cooling).toBeGreaterThan(0);
+    expect(s.plume.x).toBeCloseTo(0.5, 5);
+    expect(s.plume.y).toBeLessThan(0.15);
+    expect(s.plume.wobble).toBeGreaterThan(0);
+    expect(s.plume.vent).toBeGreaterThan(0);
+    expect(s.plume.tint).toBeGreaterThan(0);
+    expect(s.dye.enabled).toBe(true);
+    // the stirrers stay out of it: the plume is the only source
+    expect(s.forcing.stirrers).toBe(0);
+    // cool smoke is deep blue, the hot gradient is warm and bright
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(s.plume.smokeColor.slice(i, i + 2), 16));
+    expect(b).toBeGreaterThan(Math.max(r, g));
+    expect(luminance(s.plume.hot[2])).toBeGreaterThan(luminance(s.plume.smokeColor));
+    expect(luminance(s.post.background)).toBeLessThan(0.01);
   });
 
   test('the default look is dark and uses dye and vorticity without particles', () => {
