@@ -45,7 +45,7 @@ The first piece is a layered 2D fluid. An incompressible Navier-Stokes solver ru
 - **Particle trails**: thousands of Lagrangian particles that ride the velocity field and paint their paths onto a persistent, slowly fading canvas, so the picture keeps a history of the motion.
 - **Vorticity**: the local spin ω = ∂v/∂x − ∂u/∂y, mapped to contrasting gradients for clockwise and counter-clockwise rotation, with brightness and glow.
 
-![Nocturne, the default preset](docs/images/nocturne.jpg)
+![Ember Veil, the default preset](docs/images/ember.jpg)
 
 ### Fluid controls
 
@@ -64,9 +64,9 @@ URL parameters: `?preset=<id>` picks a preset, `?seed=<n>` picks a seed, and `?u
 
 | | Preset | Layers | Idea |
 |---|---|---|---|
-| ![](docs/images/nocturne.jpg) | **Nocturne** (`nocturne`, default) | dye, particles, vorticity | Teal and plum dye under ivory and amber filaments, with copper and teal vortex glow. |
+| ![](docs/images/nocturne.jpg) | **Nocturne** (`nocturne`) | dye, particles, vorticity | Teal and plum dye under ivory and amber filaments, with copper and teal vortex glow. |
 | ![](docs/images/silk.jpg) | **Silk Filaments** (`silk`) | particles | Hair-thin, long-lived trails that trace the flow like spun silk. |
-| ![](docs/images/ember.jpg) | **Ember Veil** (`ember`) | dye, vorticity | Oxblood and indigo smoke lit from inside by gold and violet vortices. |
+| ![](docs/images/ember.jpg) | **Ember Veil** (`ember`, default) | dye, vorticity | Oxblood and indigo smoke lit from inside by gold and violet vortices. |
 | ![](docs/images/nebula.jpg) | **Ink Nebula** (`nebula`) | dye (faint), particles | Dense clouds of soft grains that take the colour of the dye they are born in. |
 | ![](docs/images/murmuration.jpg) | **Murmuration** (`murmuration`) | particles, vorticity | Three particle populations (jade, rose, saffron), each released from its own source, braiding together. |
 | ![](docs/images/marbled.jpg) | **Marbled** (`marbled`) | vorticity | Vorticity alone, mapped like marbled paper. |
@@ -221,7 +221,7 @@ Each automaton is its own piece rather than one piece with a rule picker. Their 
 Both options were measured on an Apple M3 Pro.
 
 - A C++20 version of the same step (MacCormack advection, vorticity confinement, 30 red-black SOR pressure iterations, RK3 particles), compiled with Emscripten at `-O3 -msimd128` and run single-threaded, took **25 ms per step** for a 256² grid with 65k particles and **102 ms** for 512² with 262k particles. That is before uploading anything to the GPU for display.
-- The WebGL2 solver does a whole frame (simulation, 2× resolution dye, particles, trails, compositing and bloom) in **4.3 ms** for the default 512×320 grid with 8k particles at 1440×900, **5.2 ms** at 2560×1600, and **7.6 ms** for an 819×512 grid with 262k particles.
+- The WebGL2 solver does a whole frame (simulation, 2× resolution dye, particles, trails, compositing and bloom) in **4.3 ms** for Nocturne (512×320 grid, 8k particles) at 1440×900, **5.2 ms** at 2560×1600, and **7.6 ms** for an 819×512 grid with 262k particles.
 
 The GPU path is 10 to 20 times faster and keeps all state on the GPU, so the simulation is GLSL and TypeScript drives it.
 
@@ -354,7 +354,7 @@ Fluid:
 - Advection order: translating a Gaussian at fixed CFL, semi-Lagrangian converges at about first order and MacCormack at about second order (measured 1.99).
 - Particles follow a uniform flow exactly and return after one revolution of a solid-body rotation, with third-order convergence in the time step. Respawning keeps them inside the domain and spread over it.
 - Confinement spins up an existing vortex in its own sense of rotation. Grid-scale viscosity removes checkerboard noise but keeps more than 98% of a smooth mode's energy.
-- Every preset resolves to valid settings within the schema's ranges, the default is dark and uses all three layers, and the presets cover the layer combinations and particle styles.
+- Every preset resolves to valid settings within the schema's ranges, the default (Ember Veil) is dark and uses dye and vorticity, the particle trails layer is off unless a preset turns it on, every preset resolves exactly as it did before the default changed, and the presets cover the layer combinations and particle styles.
 
 Flocking:
 

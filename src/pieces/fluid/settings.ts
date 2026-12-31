@@ -212,7 +212,10 @@ export const SCHEMA: Record<string, ParamSpec> = {
   layerOrder: choice(LAYER_ORDERS, 'layer order'),
 };
 
-/** The default look ("Nocturne"): deep blue-black, teal and plum dye, ivory and amber filaments, copper/teal vorticity glow. */
+/**
+ * The base every preset patches: deep blue-black, teal and plum dye and copper/teal vorticity glow.
+ * The particle trails layer is off here; presets that show particles switch it on.
+ */
 export const DEFAULT_SETTINGS: FluidSettings = {
   seed: 7,
   sim: {
@@ -251,7 +254,7 @@ export const DEFAULT_SETTINGS: FluidSettings = {
     palette: ['#1d6f7a', '#4a2f6e', '#7a3550', '#1f4a72'],
   },
   particles: {
-    enabled: true,
+    enabled: false,
     opacity: 0.8,
     intensity: 0.9,
     blend: 'add',

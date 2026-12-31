@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import before from './fixtures/fluid-presets-before-ember-default.json';
 import { luminance } from '../../src/lib/color';
 import { DEFAULT_PRESET_ID, PRESETS, findPreset, resolvePreset } from '../../src/pieces/fluid/presets';
 import { DEFAULT_SETTINGS, type FluidSettings, validateSettings } from '../../src/pieces/fluid/settings';
@@ -17,17 +18,27 @@ describe('presets', () => {
     expect(validateSettings(s)).toEqual([]);
   });
 
-  test('the default preset is the default settings', () => {
-    expect(resolvePreset(findPreset(DEFAULT_PRESET_ID))).toEqual(DEFAULT_SETTINGS);
-    expect(findPreset('no-such-preset').id).toBe(DEFAULT_PRESET_ID);
-    expect(findPreset(null).id).toBe(DEFAULT_PRESET_ID);
+  test('Ember Veil is the default preset, and unknown ids fall back to it', () => {
+    expect(DEFAULT_PRESET_ID).toBe('ember');
+    expect(findPreset('no-such-preset').id).toBe('ember');
+    expect(findPreset(null).id).toBe('ember');
   });
 
-  test('the default look is dark, layered and uses all three systems', () => {
-    const s = DEFAULT_SETTINGS;
+  test('the particle trails layer is off by default', () => {
+    expect(DEFAULT_SETTINGS.particles.enabled).toBe(false);
+  });
+
+  test('every preset resolves exactly as it did before the default changed', () => {
+    // Snapshot of every resolved preset taken while Nocturne was the default and
+    // the base settings had particles on.
+    expect(Object.fromEntries(resolved.map(([p, s]) => [p.id, s]))).toEqual(before);
+  });
+
+  test('the default look is dark and uses dye and vorticity without particles', () => {
+    const s = resolvePreset(findPreset(DEFAULT_PRESET_ID));
     expect(luminance(s.post.background)).toBeLessThan(0.01);
     expect(luminance(s.post.backgroundGlow)).toBeLessThan(0.02);
-    expect(s.dye.enabled && s.particles.enabled && s.vorticity.enabled).toBe(true);
+    expect([s.dye.enabled, s.particles.enabled, s.vorticity.enabled]).toEqual([true, false, true]);
   });
 
   test('every preset keeps a dark ground', () => {
