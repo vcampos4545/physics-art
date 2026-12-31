@@ -1,0 +1,42 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: #05060b;
+  overflow: hidden;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+}
+
+.piece-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.fatal {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 2rem;
+  color: #c9c3b8;
+  font: 15px/1.5 ui-sans-serif, system-ui, sans-serif;
+  text-align: center;
+}
+
+.lil-gui.root {
+  --background-color: rgba(10, 11, 16, 0.86);
+  --widget-color: #1b1d26;
+  --hover-color: #252836;
+  --focus-color: #2e3242;
+  --number-color: #e3a857;
+  --string-color: #9fc7c0;
+  --title-background-color: rgba(18, 19, 27, 0.92);
+  backdrop-filter: blur(6px);
+}
