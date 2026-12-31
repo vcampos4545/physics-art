@@ -12,6 +12,7 @@ The page opens on a gallery with one tile per piece. Click a tile to open that p
 | **Flocking** | `flocking` | Thousands of boids with predators, obstacles, several species and currents, painting their paths as fading strokes. |
 | **Galaxy** | `galaxy` | Galaxies in collision: a self-gravitating N-body system of tens of thousands of stars in dark halos, seen from a slowly orbiting camera. |
 | **Interference** | `interference` | Phased arrays of coherent emitters steering, focusing and twisting beams that interfere, in open space or through slits, lenses, crystals and cavities. |
+| **Ridges** | `ridges` | Luminous ridge lines of layered Perlin noise, each hiding the ones behind it: a flight over mountains, dunes in the wind, a sea at night. |
 | **Life** | `life` | Conway's Game of Life and other Life-like rules, as glowing cells with fading trails. |
 | **Cyclic** | `cyclic` | A cyclic cellular automaton: noise that organises itself into turning spirals. |
 | **Brian's Brain** | `brain` | Brian's Brain and other "Generations" rules: cells that fire, rest and recover. |
@@ -171,6 +172,43 @@ The panel has the scene (one array at the side or on the horizon, two facing, th
 | ![](docs/images/interference-resonance.jpg) | **Resonance** (`resonance`) | wave | A ring inside a reflecting stadium. Echoes pile up into standing waves. |
 | ![](docs/images/interference-lens.jpg) | **Lens** (`lens`) | wave | A broad beam passes through a slow glass lens and narrows to a focus. |
 | ![](docs/images/interference-crystal.jpg) | **Crystal** (`crystal`) | wave | A steered beam strikes a hexagonal lattice of rods and scatters into the Bragg directions. |
+
+## Ridges
+
+Stacked lines, each displaced by several octaves of Perlin noise, with every ridge cleanly hiding the ones behind it. The lines glow against a dark sky, dissolve into haze and mist with distance, and catch the light of a low moon, a sun or an eclipse on the slopes that face it.
+
+![Moonrise, the default preset](docs/images/ridges-moonrise.jpg)
+
+Three motions, which blend:
+
+- **Fly**: the camera glides forward. New ridges rise at the horizon, slide towards you and leave in front.
+- **Morph**: the noise drifts through time, so the ridges change in place.
+- **Wind**: the noise travels sideways through a domain warp and leans over, like dunes or water.
+
+One of them leads and always runs in full, and a slider mixes in each of the others. **Wave pulses** can roll in from the horizon on top of any of them, carrying their own light. Changing the lead eases from one motion to the next.
+
+The default, **Moonrise**, flies up a winding valley while the mountains slowly change shape, so it never passes the same place twice in the same form.
+
+### Ridges controls
+
+- **Drag** sideways to slide along the ridges, up or down to lower or raise the camera.
+- **H** hides or shows the panel. **Space** pauses, **.** steps one frame while paused.
+- **R** restarts, **N** restarts with a new seed. **1 to 8** switch presets. **Esc** goes back to the gallery.
+
+The panel has the motion (lead, blend, pulses, speed), the noise (scale, octaves, roughness, sharp ridges, lonely peaks, amplitude, a central massif or a valley and its width, warp), the lines (count, spacing, stroke width and variation, brightness, crest and rim light, colour by height, depth, slope or a drifting field, the veil below each line, thinning towards the horizon, points per line), the camera (height, tilt, lens, nearest line, sway), the sky (moon, sun, eclipse or nothing, its size and place, horizon light, stars, haze, mist), the look (palette, exposure, glow, saturation, vignette, grain) and the seed. Buttons pause, restart, reseed, save a PNG and copy the settings as JSON. URL parameters: `?preset=<id>`, `?seed=<n>`, `?warmup=<seconds>` and `?ui=0`.
+
+### Ridges presets
+
+| | Preset | Lead motion | Idea |
+|---|---|---|---|
+| ![](docs/images/ridges-moonrise.jpg) | **Moonrise** (`moonrise`, default) | fly | Up a winding valley towards a low moon, its light along the crests that face it. |
+| ![](docs/images/ridges-alpenglow.jpg) | **Alpenglow** (`alpenglow`) | fly | Sharp summits at dusk, violet in the valleys and rose to gold on the peaks. |
+| ![](docs/images/ridges-dunes.jpg) | **Dunes** (`dunes`) | wind | Long smooth crests that lean over and travel sideways under a hazy sun. |
+| ![](docs/images/ridges-pulsar.jpg) | **Pulsar** (`pulsar`) | morph | Ivory traces on black, restless in the middle, with a warm pulse passing through. |
+| ![](docs/images/ridges-tide.jpg) | **Night Tide** (`tide`) | wind | Swells roll in from the horizon and carry a warm light across the wind waves. |
+| ![](docs/images/ridges-sumi.jpg) | **Ink and Mist** (`sumi`) | fly | A few broad ridges in grey wash, one behind the other, and a single vermilion sun. |
+| ![](docs/images/ridges-aurora.jpg) | **Aurora** (`aurora`) | fly | No moon, only colour: indigo, jade and orchid drifting across restless hills. |
+| ![](docs/images/ridges-eclipse.jpg) | **Eclipse** (`eclipse`) | fly | A black sun over a jagged range that only its corona lights. |
 
 ## Cellular automata
 
@@ -388,6 +426,33 @@ Measured in headless Chrome (ANGLE on Metal) on an Apple M3 Pro. Other GPU work 
 
 The analytic sum itself costs well under a millisecond. Most of a frame goes into the full-resolution composite and the shared bloom chain. `window.__physicsArt.piece.stats` shows the live numbers, and `piece.gpuTimes()` measures a frame (and a wave step) with timer queries.
 
+## How the ridges work
+
+### The terrain (`src/pieces/ridges/terrain.ts`, `shaders.ts`)
+
+The height is a sum of up to seven octaves of the shared Perlin noise (`src/lib/noise.ts`), in three dimensions: across, along the flight, and time. Each octave can be folded into sharp crests (1 − |noise|), and fine detail gathers on high ground so that valleys stay smooth. A slower noise warps the domain, and wind adds a sideways push proportional to the height itself, which steepens one face of every dune. A winding valley (or a central massif) shapes the whole. A fragment shader evaluates this at every point of every line into a float texture, using the seed's own permutation table, so the GPU and the CPU agree on the same landscape. Octaves too fine for the spacing of the points fade out with distance.
+
+Motion is accumulated, never derived from the clock, so moving a slider bends the path from here on instead of jumping. The noise repeats every 256 cells, and the distance flown wraps at a multiple of that, which keeps the coordinates precise however long the piece runs.
+
+### The lines (`renderer.ts`)
+
+A line belongs to the ground: it keeps its number and its profile from the horizon to its exit. It is born flat and transparent on the horizon and rises as it approaches. In front it loses its stroke first and its fill after. Where lines would crowd together in the distance, only every second, fourth or eighth one shows, and the others fade in as they come closer.
+
+Lines are drawn back to front in one instanced call. Each is a curtain, opaque from the line down, and a stroke over the curtain's edge. The curtain is what hides the ridges behind. It only reaches down to the next nearer line, whose own curtain takes over from there, so the overdraw stays small. The camera tilts like a view camera, by shifting the horizon, so uprights stay upright and the hidden-line order is exact in every column.
+
+### Performance
+
+Measured in headless Chrome (ANGLE on Metal) on an Apple M3 Pro. Other GPU work shared the machine, so GPU times are minima over timer queries.
+
+| Preset | Lines × points | GPU per frame, 1440×900 | GPU per frame, 2560×1600 | Frames per second |
+|---|---|---|---|---|
+| **Moonrise (default)** | 240 × 960 | 4.2 ms | 11.0 ms | **60** at both |
+| Dunes | 170 × 960 | 2.5 ms | 8.4 ms | 60 at both |
+| Pulsar | 64 × 960 | 1.6 ms | 7.2 ms | 60 at both |
+| Eclipse | 200 × 960 | 3.5 ms | 14.3 ms | 60 at both |
+
+`window.__physicsArt.piece.stats` shows the live numbers, and `piece.gpuTimes()` measures a frame with timer queries.
+
 ## Layout
 
 ```
@@ -405,12 +470,13 @@ src/
     flocking/            boids, spatial grid, environment, renderer, settings, presets, panel
     galaxy/              N-body model, initial conditions, GPU passes, camera, renderer, settings, presets, panel
     interference/        array physics, arrays over time, wave medium, analytic and wave GPU passes, renderer, settings, presets, panel
+    ridges/              noise terrain and motion, height and line shaders, renderer, palettes, settings, presets, panel
     life/ brain/         presets for the Life-like and Generations rules
     cyclic/ elementary/  rule shaders and presets
 public/thumbnails/       one gallery thumbnail per piece
 tests/
-  unit/                  settings, presets, colour, forcing, flocking rules, gravity, array physics, registry, tiles (Node)
-  gpu/                   solver, particle, N-body, wave and automaton numerics (headless Chrome)
+  unit/                  settings, presets, colour, forcing, flocking rules, gravity, array physics, ridge terrain, registry, tiles (Node)
+  gpu/                   solver, particle, N-body, wave, ridge and automaton numerics (headless Chrome)
 ```
 
 Each piece is a folder under `src/pieces/` that exports a `PieceDefinition`. To add one, add its folder, list it in `src/pieces/registry.ts` and put a 16:10 JPEG thumbnail at `public/thumbnails/<id>.jpg`. The tests check that every piece has one.
@@ -458,6 +524,15 @@ Interference (the GPU tests run the real shaders):
 - The GPU matches the CPU: the analytic field to 6 × 10⁻⁴ of its largest value (half-float storage), the wave step with walls and sponge to 10⁻⁴. A driven source, demodulated by the lock-in, has the 2D far-field amplitude √(λ/r) to within 6% (1.5 to 2.5 wavelengths out) and the right wavelength (16.05 cells for 16).
 - The slit wall is solid except for openings of the set width; the cavity has walls and no sponge; the lens is slow glass. Arrays stay inside the emitter budget and drift smoothly from frame to frame; a fractional element count fades in.
 - The settings schema covers every leaf, every preset resolves to valid settings with a dark ground, the presets cover both solvers, every medium and every scene, and every palette is complete.
+
+Ridges (the GPU tests run the real shaders):
+
+- The noise is the same for the same seed, different for another, and repeats every 256 cells. Every preset's terrain is deterministic for its seed.
+- The terrain is continuous in time under each motion: halving the time step halves the change. Switching the lead motion eases over.
+- In flight, every line keeps its number and its ground while it slides forward by the distance flown. Lines appear flat on the horizon and are gone only once faded out. In the rendered picture of every preset, the instants before and after a line leaves and another appears differ in at most 6 of 64,000 pixels.
+- A line behind a taller one is hidden in the rendered picture and visible beside it, and moving a hidden line changes no pixel in front of it.
+- The height shader matches the CPU terrain to 2 × 10⁻³ in every preset.
+- The settings schema covers every leaf, every preset is valid, the presets cover every motion and every sky, and every palette is complete and dark.
 
 Cellular automata (the GPU tests run the real shaders):
 

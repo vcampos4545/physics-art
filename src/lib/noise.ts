@@ -1,10 +1,11 @@
 import { mulberry32 } from './random';
 
 /**
- * Seeded 3D gradient noise (Perlin's improved noise). Returns values in about
- * [-1, 1]; smooth (C2) in all three coordinates, so the third one can be time.
+ * The seeded permutation table behind the noise: 0..255 shuffled, then repeated
+ * so that nested lookups never run off the end. Shaders that need the same
+ * noise upload it as a texture.
  */
-export function createNoise3D(seed: number): (x: number, y: number, z: number) => number {
+export function noisePermutation(seed: number): Uint8Array {
   const rand = mulberry32(seed);
   const perm = new Uint8Array(512);
   const p = Array.from({ length: 256 }, (_, i) => i);
@@ -13,6 +14,16 @@ export function createNoise3D(seed: number): (x: number, y: number, z: number) =
     [p[i], p[j]] = [p[j], p[i]];
   }
   for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
+  return perm;
+}
+
+/**
+ * Seeded 3D gradient noise (Perlin's improved noise). Returns values in about
+ * [-1, 1]; smooth (C2) in all three coordinates, so the third one can be time.
+ * It repeats every 256 units along each axis.
+ */
+export function createNoise3D(seed: number): (x: number, y: number, z: number) => number {
+  const perm = noisePermutation(seed);
 
   const fade = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
   const grad = (h: number, x: number, y: number, z: number) => {
