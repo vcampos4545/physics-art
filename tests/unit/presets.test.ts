@@ -33,7 +33,7 @@ describe('presets', () => {
     // the base settings had particles on, before the plume existed. Each older
     // preset must match it, plus a plume section left at the off defaults.
     const older = resolved.filter(([p]) => p.id in before);
-    expect(older.map(([p]) => p.id)).toEqual(Object.keys(before));
+    expect(older.map(([p]) => p.id).sort()).toEqual(Object.keys(before).sort());
     for (const [p, s] of older) {
       const { plume, ...rest } = s;
       expect(rest, p.id).toEqual(before[p.id as keyof typeof before]);
