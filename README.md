@@ -9,6 +9,7 @@ The page opens on a gallery with one tile per piece. Click a tile to open that p
 | Piece | id | What it is |
 |---|---|---|
 | **Fluid** | `fluid` | A layered 2D fluid: dye, particle trails and vorticity glow. |
+| **Flocking** | `flocking` | Thousands of boids with predators, obstacles, several species and currents, painting their paths as fading strokes. |
 | **Life** | `life` | Conway's Game of Life and other Life-like rules, as glowing cells with fading trails. |
 | **Cyclic** | `cyclic` | A cyclic cellular automaton: noise that organises itself into turning spirals. |
 | **Brian's Brain** | `brain` | Brian's Brain and other "Generations" rules: cells that fire, rest and recover. |
@@ -69,6 +70,40 @@ URL parameters: `?preset=<id>` picks a preset, `?seed=<n>` picks a seed, and `?u
 | ![](docs/images/murmuration.jpg) | **Murmuration** (`murmuration`) | particles, vorticity | Three particle populations (jade, rose, saffron), each released from its own source, braiding together. |
 | ![](docs/images/marbled.jpg) | **Marbled** (`marbled`) | vorticity | Vorticity alone, mapped like marbled paper. |
 | ![](docs/images/tidepool.jpg) | **Tidepool** (`tidepool`) | all three | Trails that drift with the current, so the painted history keeps folding. |
+
+## Flocking
+
+Thousands of agents follow Reynolds' three boid rules: **separation** (keep clear of close neighbours), **alignment** (match the neighbours' heading) and **cohesion** (move toward the local group). Every agent paints its path onto a persistent canvas that fades slowly, so the flocks are drawn as long, fluid strokes. The agents themselves are small marks, or hidden, and the trails carry the image.
+
+![Dusk Murmuration, the default preset](docs/images/flocking-dusk.jpg)
+
+Experiments, each switched on and off in the panel:
+
+- **Species**: up to three, each with its own colours and rules (weights, radii, view angle, speed, force). **Kinship** sets how a species treats the others: 1 flocks with them as if they were its own, 0 only keeps its distance, -1 flees them.
+- **Predators** hunt the nearest prey they can see, strike through the flock, coast for a moment, then hunt again. Prey flees any predator inside its fear radius.
+- **Obstacles** the flock steers around, in a preset arrangement (scattered, a ring, staggered columns, reef clusters) or placed with the pointer.
+- **Environment**: wind that gusts and veers, a curl-noise flow field (divergence free, so it bends the flocks into eddies without bunching them), and wandering attractors that pull the flocks in or swirl them into orbits.
+- **Pointer**: press and drag to scatter the flock or to draw it in.
+
+### Flocking controls
+
+- **Drag** on the canvas to scatter or attract the flock (set in the panel's Pointer folder). With the pointer set to **obstacle**, or holding **Shift**, a click places an obstacle. **C** clears the placed obstacles.
+- **H** hides or shows the panel. **Space** pauses, **.** steps one frame while paused.
+- **R** restarts the flock. **1 to 7** switch presets. **Esc** goes back to the gallery.
+
+The panel has every rule for each species, the predators, obstacles, wind, flow field, attractors and pointer, the trails (length, opacity, width, softness, intensity, contrast, glow, blend, speed tint, brightness spread), the agent marks and the finish. URL parameters: `?preset=<id>`, `?seed=<n>`, `?ui=0`, and `?count=<n>` to set any number of agents (beyond 16,000 the frame rate drops below 60).
+
+### Flocking presets
+
+| | Preset | Experiments | Idea |
+|---|---|---|---|
+| ![](docs/images/flocking-dusk.jpg) | **Dusk Murmuration** (`dusk`, default) | 2 species, predators, flow field | Pale gold and sea-glass teal weaving through a slow current while two ember predators cut through them. |
+| ![](docs/images/flocking-ink.jpg) | **Ink Currents** (`ink`) | 16k agents, flow field | One large flock carried by a curl-noise current. No marks, only long ivory strokes on black. |
+| ![](docs/images/flocking-hunt.jpg) | **The Hunt** (`hunt`) | predators | A dense slate-blue flock that bursts open around four coral predators. |
+| ![](docs/images/flocking-reef.jpg) | **Reef** (`reef`) | obstacles, wind, wrapped edges | Jade and coral shoals stream between rows of stones on a steady current. |
+| ![](docs/images/flocking-tribes.jpg) | **Three Tribes** (`tribes`) | 3 species that shun each other | Saffron, rose and cyan species with negative kinship, so the sky divides into separate rivers. |
+| ![](docs/images/flocking-orbits.jpg) | **Orbits** (`orbits`) | attractors | Violet and amber flocks drawn into slow orbits around two wandering attractors. |
+| ![](docs/images/flocking-gale.jpg) | **Gale** (`gale`) | gusting wind, wrapped edges, a predator | Long streaks of bone and rust that never stop moving. |
 
 ## Cellular automata
 
@@ -169,6 +204,38 @@ The GPU path is 10 to 20 times faster and keeps all state on the GPU, so the sim
 - **Particles** (`particles.ts`): positions, ages and colours live in float textures. They are advected with third-order Runge-Kutta, respawned at the end of their lifetime (anywhere, or near the stirrers), and drawn as anti-aliased segments into an HDR trail buffer that fades exponentially. Butt-ended segments tile each path without overlap, so brightness follows path length rather than time spent in place.
 - **Compositing** (`renderer.ts`, `shaders/render.ts`): the layers are blended over a dark background in the chosen order, each with its own blend mode (normal, add, screen, multiply, soft light). Each layer feeds a share of itself into a bloom chain. The bloom and the final pass (hue-preserving tone curve, saturation, vignette, grain and dither) live in `src/gl/post.ts`, shared with the automata.
 
+## How the flocking works
+
+### Simulation (`src/pieces/flocking/flock.ts`)
+
+The flock runs on the CPU in TypeScript, over flat typed arrays (positions, velocities, species). Each frame:
+
+1. **Spatial grid** (`grid.ts`): a uniform grid whose cells are as large as the widest interaction radius, rebuilt with a counting sort in O(n). Positions, velocities and species are then copied into cell order, so the agents of one cell sit next to each other in memory. Every neighbour an agent can reach lies in the 3x3 block of cells around it.
+2. **Neighbours**: in a crowd an agent reads an even sample of the block, every k-th candidate from a per-agent offset, sized to find about `maxNeighbors` neighbours (starlings are thought to track about seven). Sums over the sample are scaled back up. The sample covers the whole block on purpose: stopping after the first few neighbours, nearest cell first, biases each agent toward its own cell and draws the grid's cell edges into the flock as straight lines.
+3. **Steering**: each rule is a Reynolds steering force, the desired velocity (at max speed) minus the current velocity, capped at max force and weighted. Separation sees all round; alignment and cohesion only within the view angle. Then come predators, obstacles (a turn aside from one ahead and a push off when close), the edges (inside a margin the agent wheels back toward the middle), wind, the flow field, attractors and the pointer.
+4. **Integration**: the part of the force along the heading changes speed, the rest turns. Speed stays between a floor and the species' max. Deceleration that the floor blocks is turned into a turn, so an agent meeting a head-on force banks away instead of flying straight into it. Agents never enter an obstacle; edges either wrap (a torus) or steer.
+
+Predators are few, so each one searches the grid for the nearest prey in sight directly.
+
+**Why the CPU and a grid.** A brute-force O(n²) step needs 36 million distance checks at 6000 agents. With the grid and sampling the default reads about 40 candidates per agent. The CPU keeps the rules plain TypeScript that the unit tests run in Node. The cost grows with the agent count, and the panel offers up to 16,000, the most that keeps a steady 60 frames per second (see below). `?count=` allows more.
+
+### Rendering (`renderer.ts`, `shaders.ts`)
+
+Every frame the agents' latest steps (previous and current position, colour slot, speed, brightness) go to the GPU in one instance buffer. Each step is drawn as an anti-aliased, butt-ended segment into a half-float trail buffer that fades exponentially, so consecutive segments tile each path and brightness follows path length. Colour leans from a species' colour toward its accent as it speeds up. Agent marks are small teardrops in a separate buffer cleared each frame. The compositor lays the background, obstacles, trails and marks together, and the shared bloom and finishing pass (`src/gl/post.ts`) does the rest.
+
+### Performance
+
+Measured in Chrome on an Apple M3 Pro at 1440×900, Dusk Murmuration (the default) with its agent count changed:
+
+| Agents | Simulation step (CPU) | Drawing (GPU, whole frame) | Candidates read per agent |
+|---|---|---|---|
+| 6,000 (default) | 3.1 ms | 1.3 ms | 42 |
+| 16,000 (largest in the panel) | 9.5 ms | 1.2 ms | 41 |
+
+Issuing the draw costs about 0.1 ms of CPU. A frame is about 4.5 ms at the default and 11 ms at 16,000, inside the 16.7 ms of a 60 Hz frame. The step is the minimum over about 300 frames and the drawing the minimum of the GPU timer queries (`EXT_disjoint_timer_query_webgl2`): other work shared the machine during the measurement, so medians mostly measured the wait for it. At 16,000 agents a brute-force step would check 256 million pairs.
+
+`window.__physicsArt.piece.stats` shows the live numbers (`simMs`, `gpuMs`, `drawMs`, `pairsPerAgent`, `fps`).
+
 ## Layout
 
 ```
@@ -177,17 +244,18 @@ src/
   landing.ts             the gallery tiles and the way back from a piece
   gl/gl.ts               shared WebGL2 helpers (programs, targets, ping-pong)
   gl/post.ts             shared bloom, tone curve, vignette and grain
-  lib/                   colour, random, settings-schema and panel helpers
+  lib/                   colour, random, noise, settings-schema and panel helpers
   automata/              the shared cellular automaton engine (see below)
   pieces/
     registry.ts          the list of pieces (add new pieces here)
     types.ts             the piece interface
     fluid/               solver, particles, renderer, forcing, settings, presets, panel
+    flocking/            boids, spatial grid, environment, renderer, settings, presets, panel
     life/ brain/         presets for the Life-like and Generations rules
     cyclic/ elementary/  rule shaders and presets
 public/thumbnails/       one gallery thumbnail per piece
 tests/
-  unit/                  settings, presets, colour, forcing, registry, tiles (Node)
+  unit/                  settings, presets, colour, forcing, flocking rules, registry, tiles (Node)
   gpu/                   solver, particle and automaton numerics (headless Chrome)
 ```
 
@@ -203,6 +271,16 @@ Fluid:
 - Particles follow a uniform flow exactly and return after one revolution of a solid-body rotation, with third-order convergence in the time step. Respawning keeps them inside the domain and spread over it.
 - Confinement spins up an existing vortex in its own sense of rotation. Grid-scale viscosity removes checkerboard noise but keeps more than 98% of a smooth mode's energy.
 - Every preset resolves to valid settings within the schema's ranges, the default is dark and uses all three layers, and the presets cover the layer combinations and particle styles.
+
+Flocking:
+
+- Separation pushes two close agents apart and leaves agents beyond its radius alone. Alignment brings a group with random headings to more than 0.95 order and leaves an aligned group alone. Cohesion pulls every agent toward its neighbours' centroid and contracts a spread group. A neighbour behind an agent's view angle is ignored.
+- Negative kinship makes an agent flee another species, positive treats it as kin, zero ignores it. The population is split by share.
+- Grid queries match brute force at several cell sizes and radii, with and without wrapping, and the 3x3 block around an agent holds every neighbour in reach. Sampling is unbiased: in a dense crowd the force does not depend on where an agent sits in its cell (a cell-first cap fails this).
+- Prey flees a predator inside its fear radius and ignores one outside it. A predator closes on prey it sees.
+- An agent flying straight at an obstacle steers around it without touching. With avoidance off it would hit, and it is still never let inside. The obstacle layouts keep stones apart and on the canvas.
+- A head-on force turns an agent at its speed floor. Speeds stay in range and steering edges keep the flock on the canvas. Wrapping edges keep agents on the torus without long jumps in their trails. A step is deterministic for a seed. The flow field is divergence free with the requested strength.
+- The settings schema covers every leaf, each experiment has an on/off switch, and every preset is valid with a dark ground, distinct species colours and, between them, every experiment.
 
 Cellular automata (the GPU tests run the real shaders):
 
