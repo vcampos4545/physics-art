@@ -1,0 +1,694 @@
+{
+ "nocturne": {
+  "seed": 7,
+  "sim": {
+   "resolution": 320,
+   "dyeScale": 2,
+   "timeScale": 1,
+   "advection": "maccormack",
+   "pressureIterations": 28,
+   "confinement": 0.32,
+   "drag": 0.12,
+   "viscosity": 1
+  },
+  "forcing": {
+   "largeStrength": 0.4,
+   "largeScale": 1.1,
+   "mediumStrength": 0.3,
+   "mediumScale": 0.22,
+   "evolution": 0.06,
+   "stirrers": 5,
+   "stirrerPush": 1.2,
+   "stirrerSwirl": 1.6,
+   "stirrerRadius": 0.045,
+   "stirrerSpeed": 0.07,
+   "pointerStrength": 14,
+   "pointerRadius": 0.04
+  },
+  "dye": {
+   "enabled": true,
+   "opacity": 0.85,
+   "intensity": 1.1,
+   "blend": "normal",
+   "glow": 0.15,
+   "injection": 1,
+   "injectionRadius": 0.035,
+   "dissipation": 0.06,
+   "palette": [
+    "#1d6f7a",
+    "#4a2f6e",
+    "#7a3550",
+    "#1f4a72"
+   ]
+  },
+  "particles": {
+   "enabled": true,
+   "opacity": 0.8,
+   "intensity": 0.9,
+   "blend": "add",
+   "glow": 0.35,
+   "count": 8192,
+   "lifetime": 9,
+   "lifeJitter": 0.6,
+   "trailLength": 3.5,
+   "trailDrift": 0,
+   "width": 0.55,
+   "softness": 0.3,
+   "roundCaps": false,
+   "deposit": 0.22,
+   "contrast": 1.9,
+   "colorMode": "populations",
+   "palette": [
+    "#f1e4c8",
+    "#e3a857",
+    "#9fc7c0",
+    "#e07a5f"
+   ],
+   "brightnessJitter": 0.7,
+   "spawnBias": 0.15
+  },
+  "vorticity": {
+   "enabled": true,
+   "opacity": 0.7,
+   "intensity": 0.9,
+   "blend": "screen",
+   "glow": 0.6,
+   "sensitivity": 0.09,
+   "contrast": 1.6,
+   "positive": [
+    "#2a1206",
+    "#b8612a",
+    "#f0b27a"
+   ],
+   "negative": [
+    "#04161c",
+    "#1f7d86",
+    "#8fdcd4"
+   ]
+  },
+  "post": {
+   "background": "#05060b",
+   "backgroundGlow": "#0c1322",
+   "exposure": 1.05,
+   "bloomIntensity": 0.55,
+   "bloomRadius": 0.6,
+   "saturation": 1,
+   "vignette": 0.55,
+   "grain": 0.025
+  },
+  "layerOrder": "dye, particles, vorticity"
+ },
+ "silk": {
+  "seed": 23,
+  "sim": {
+   "resolution": 320,
+   "dyeScale": 2,
+   "timeScale": 1,
+   "advection": "maccormack",
+   "pressureIterations": 28,
+   "confinement": 0.28,
+   "drag": 0.1,
+   "viscosity": 1
+  },
+  "forcing": {
+   "largeStrength": 0.6,
+   "largeScale": 1.1,
+   "mediumStrength": 0.28,
+   "mediumScale": 0.22,
+   "evolution": 0.06,
+   "stirrers": 5,
+   "stirrerPush": 1.2,
+   "stirrerSwirl": 1.6,
+   "stirrerRadius": 0.045,
+   "stirrerSpeed": 0.07,
+   "pointerStrength": 14,
+   "pointerRadius": 0.04
+  },
+  "dye": {
+   "enabled": false,
+   "opacity": 0.85,
+   "intensity": 1.1,
+   "blend": "normal",
+   "glow": 0.15,
+   "injection": 0.6,
+   "injectionRadius": 0.035,
+   "dissipation": 0.06,
+   "palette": [
+    "#1d6f7a",
+    "#4a2f6e",
+    "#7a3550",
+    "#1f4a72"
+   ]
+  },
+  "particles": {
+   "enabled": true,
+   "opacity": 0.8,
+   "intensity": 1,
+   "blend": "add",
+   "glow": 0.2,
+   "count": 8192,
+   "lifetime": 14,
+   "lifeJitter": 0.6,
+   "trailLength": 5,
+   "trailDrift": 0,
+   "width": 0.4,
+   "softness": 0.15,
+   "roundCaps": false,
+   "deposit": 0.16,
+   "contrast": 1.9,
+   "colorMode": "populations",
+   "palette": [
+    "#f3ead8",
+    "#d8c39a",
+    "#b9cfc8",
+    "#e6c4b8"
+   ],
+   "brightnessJitter": 0.75,
+   "spawnBias": 0
+  },
+  "vorticity": {
+   "enabled": false,
+   "opacity": 0.7,
+   "intensity": 0.9,
+   "blend": "screen",
+   "glow": 0.6,
+   "sensitivity": 0.09,
+   "contrast": 1.6,
+   "positive": [
+    "#2a1206",
+    "#b8612a",
+    "#f0b27a"
+   ],
+   "negative": [
+    "#04161c",
+    "#1f7d86",
+    "#8fdcd4"
+   ]
+  },
+  "post": {
+   "background": "#040507",
+   "backgroundGlow": "#0b0f17",
+   "exposure": 1.05,
+   "bloomIntensity": 0.3,
+   "bloomRadius": 0.6,
+   "saturation": 1,
+   "vignette": 0.5,
+   "grain": 0.025
+  },
+  "layerOrder": "dye, particles, vorticity"
+ },
+ "ember": {
+  "seed": 41,
+  "sim": {
+   "resolution": 320,
+   "dyeScale": 2.5,
+   "timeScale": 1,
+   "advection": "maccormack",
+   "pressureIterations": 28,
+   "confinement": 0.5,
+   "drag": 0.14,
+   "viscosity": 1.4
+  },
+  "forcing": {
+   "largeStrength": 0.5,
+   "largeScale": 1.1,
+   "mediumStrength": 0.5,
+   "mediumScale": 0.22,
+   "evolution": 0.06,
+   "stirrers": 5,
+   "stirrerPush": 1.2,
+   "stirrerSwirl": 2.8,
+   "stirrerRadius": 0.045,
+   "stirrerSpeed": 0.07,
+   "pointerStrength": 14,
+   "pointerRadius": 0.04
+  },
+  "dye": {
+   "enabled": true,
+   "opacity": 1,
+   "intensity": 1.5,
+   "blend": "normal",
+   "glow": 0.25,
+   "injection": 1.6,
+   "injectionRadius": 0.035,
+   "dissipation": 0.05,
+   "palette": [
+    "#4a1218",
+    "#1d1a4a",
+    "#4a2410",
+    "#2a0f2e"
+   ]
+  },
+  "particles": {
+   "enabled": false,
+   "opacity": 0.8,
+   "intensity": 0.9,
+   "blend": "add",
+   "glow": 0.35,
+   "count": 8192,
+   "lifetime": 9,
+   "lifeJitter": 0.6,
+   "trailLength": 3.5,
+   "trailDrift": 0,
+   "width": 0.55,
+   "softness": 0.3,
+   "roundCaps": false,
+   "deposit": 0.22,
+   "contrast": 1.9,
+   "colorMode": "populations",
+   "palette": [
+    "#f1e4c8",
+    "#e3a857",
+    "#9fc7c0",
+    "#e07a5f"
+   ],
+   "brightnessJitter": 0.7,
+   "spawnBias": 0.15
+  },
+  "vorticity": {
+   "enabled": true,
+   "opacity": 0.85,
+   "intensity": 1.2,
+   "blend": "add",
+   "glow": 1.1,
+   "sensitivity": 0.07,
+   "contrast": 1.9,
+   "positive": [
+    "#1a0b02",
+    "#c46a1f",
+    "#ffd9a0"
+   ],
+   "negative": [
+    "#0d0718",
+    "#6b3fa0",
+    "#dcc8ff"
+   ]
+  },
+  "post": {
+   "background": "#060406",
+   "backgroundGlow": "#140a10",
+   "exposure": 1.1,
+   "bloomIntensity": 0.95,
+   "bloomRadius": 0.7,
+   "saturation": 1,
+   "vignette": 0.55,
+   "grain": 0.025
+  },
+  "layerOrder": "dye, particles, vorticity"
+ },
+ "nebula": {
+  "seed": 5,
+  "sim": {
+   "resolution": 320,
+   "dyeScale": 2,
+   "timeScale": 1,
+   "advection": "maccormack",
+   "pressureIterations": 28,
+   "confinement": 0.38,
+   "drag": 0.12,
+   "viscosity": 1
+  },
+  "forcing": {
+   "largeStrength": 0.4,
+   "largeScale": 1.1,
+   "mediumStrength": 0.45,
+   "mediumScale": 0.22,
+   "evolution": 0.06,
+   "stirrers": 5,
+   "stirrerPush": 1.2,
+   "stirrerSwirl": 1.6,
+   "stirrerRadius": 0.045,
+   "stirrerSpeed": 0.07,
+   "pointerStrength": 14,
+   "pointerRadius": 0.04
+  },
+  "dye": {
+   "enabled": true,
+   "opacity": 0.35,
+   "intensity": 0.9,
+   "blend": "normal",
+   "glow": 0.15,
+   "injection": 1.8,
+   "injectionRadius": 0.035,
+   "dissipation": 0.06,
+   "palette": [
+    "#1c5a63",
+    "#6a3355",
+    "#2c3f7a",
+    "#7a5a2a"
+   ]
+  },
+  "particles": {
+   "enabled": true,
+   "opacity": 0.8,
+   "intensity": 0.85,
+   "blend": "add",
+   "glow": 0.5,
+   "count": 131072,
+   "lifetime": 9,
+   "lifeJitter": 0.8,
+   "trailLength": 0.6,
+   "trailDrift": 0,
+   "width": 1.6,
+   "softness": 1,
+   "roundCaps": true,
+   "deposit": 0.012,
+   "contrast": 1.4,
+   "colorMode": "dye",
+   "palette": [
+    "#8fa9c4",
+    "#e8c9a8",
+    "#a8c4b8",
+    "#d6b8d0"
+   ],
+   "brightnessJitter": 0.7,
+   "spawnBias": 0.92
+  },
+  "vorticity": {
+   "enabled": false,
+   "opacity": 0.7,
+   "intensity": 0.9,
+   "blend": "screen",
+   "glow": 0.6,
+   "sensitivity": 0.09,
+   "contrast": 1.6,
+   "positive": [
+    "#2a1206",
+    "#b8612a",
+    "#f0b27a"
+   ],
+   "negative": [
+    "#04161c",
+    "#1f7d86",
+    "#8fdcd4"
+   ]
+  },
+  "post": {
+   "background": "#04050a",
+   "backgroundGlow": "#0a1020",
+   "exposure": 1.05,
+   "bloomIntensity": 0.7,
+   "bloomRadius": 0.6,
+   "saturation": 1,
+   "vignette": 0.55,
+   "grain": 0.025
+  },
+  "layerOrder": "dye, particles, vorticity"
+ },
+ "murmuration": {
+  "seed": 88,
+  "sim": {
+   "resolution": 320,
+   "dyeScale": 2,
+   "timeScale": 1,
+   "advection": "maccormack",
+   "pressureIterations": 28,
+   "confinement": 0.35,
+   "drag": 0.12,
+   "viscosity": 1
+  },
+  "forcing": {
+   "largeStrength": 0.4,
+   "largeScale": 1.1,
+   "mediumStrength": 0.3,
+   "mediumScale": 0.22,
+   "evolution": 0.06,
+   "stirrers": 5,
+   "stirrerPush": 1.2,
+   "stirrerSwirl": 1.6,
+   "stirrerRadius": 0.045,
+   "stirrerSpeed": 0.07,
+   "pointerStrength": 14,
+   "pointerRadius": 0.04
+  },
+  "dye": {
+   "enabled": false,
+   "opacity": 0.85,
+   "intensity": 1.1,
+   "blend": "normal",
+   "glow": 0.15,
+   "injection": 1,
+   "injectionRadius": 0.035,
+   "dissipation": 0.06,
+   "palette": [
+    "#1d6f7a",
+    "#4a2f6e",
+    "#7a3550",
+    "#1f4a72"
+   ]
+  },
+  "particles": {
+   "enabled": true,
+   "opacity": 0.8,
+   "intensity": 1,
+   "blend": "add",
+   "glow": 0.45,
+   "count": 12288,
+   "lifetime": 12,
+   "lifeJitter": 0.6,
+   "trailLength": 4,
+   "trailDrift": 0,
+   "width": 0.65,
+   "softness": 0.35,
+   "roundCaps": false,
+   "deposit": 0.09,
+   "contrast": 1.8,
+   "colorMode": "populations",
+   "palette": [
+    "#3fb59a",
+    "#e06a8c",
+    "#f0b44c"
+   ],
+   "brightnessJitter": 0.3,
+   "spawnBias": 0.85
+  },
+  "vorticity": {
+   "enabled": true,
+   "opacity": 0.4,
+   "intensity": 0.6,
+   "blend": "add",
+   "glow": 0.3,
+   "sensitivity": 0.06,
+   "contrast": 1.4,
+   "positive": [
+    "#05080f",
+    "#1a3050",
+    "#4f7fae"
+   ],
+   "negative": [
+    "#08050f",
+    "#2e1a48",
+    "#7a5aa8"
+   ]
+  },
+  "post": {
+   "background": "#05060a",
+   "backgroundGlow": "#0b0e18",
+   "exposure": 1.05,
+   "bloomIntensity": 0.6,
+   "bloomRadius": 0.6,
+   "saturation": 1,
+   "vignette": 0.55,
+   "grain": 0.025
+  },
+  "layerOrder": "dye, particles, vorticity"
+ },
+ "marbled": {
+  "seed": 64,
+  "sim": {
+   "resolution": 384,
+   "dyeScale": 2,
+   "timeScale": 1,
+   "advection": "maccormack",
+   "pressureIterations": 28,
+   "confinement": 0.65,
+   "drag": 0.08,
+   "viscosity": 1.3
+  },
+  "forcing": {
+   "largeStrength": 0.7,
+   "largeScale": 1.1,
+   "mediumStrength": 0.55,
+   "mediumScale": 0.22,
+   "evolution": 0.06,
+   "stirrers": 6,
+   "stirrerPush": 1.2,
+   "stirrerSwirl": 3,
+   "stirrerRadius": 0.045,
+   "stirrerSpeed": 0.07,
+   "pointerStrength": 14,
+   "pointerRadius": 0.04
+  },
+  "dye": {
+   "enabled": false,
+   "opacity": 0.85,
+   "intensity": 1.1,
+   "blend": "normal",
+   "glow": 0.15,
+   "injection": 1,
+   "injectionRadius": 0.035,
+   "dissipation": 0.06,
+   "palette": [
+    "#1d6f7a",
+    "#4a2f6e",
+    "#7a3550",
+    "#1f4a72"
+   ]
+  },
+  "particles": {
+   "enabled": false,
+   "opacity": 0.8,
+   "intensity": 0.9,
+   "blend": "add",
+   "glow": 0.35,
+   "count": 8192,
+   "lifetime": 9,
+   "lifeJitter": 0.6,
+   "trailLength": 3.5,
+   "trailDrift": 0,
+   "width": 0.55,
+   "softness": 0.3,
+   "roundCaps": false,
+   "deposit": 0.22,
+   "contrast": 1.9,
+   "colorMode": "populations",
+   "palette": [
+    "#f1e4c8",
+    "#e3a857",
+    "#9fc7c0",
+    "#e07a5f"
+   ],
+   "brightnessJitter": 0.7,
+   "spawnBias": 0.15
+  },
+  "vorticity": {
+   "enabled": true,
+   "opacity": 1,
+   "intensity": 1,
+   "blend": "normal",
+   "glow": 0.15,
+   "sensitivity": 0.16,
+   "contrast": 0.85,
+   "positive": [
+    "#0b0c10",
+    "#5f6b7c",
+    "#f2ede4"
+   ],
+   "negative": [
+    "#0b0c10",
+    "#7a4a32",
+    "#e8b48a"
+   ]
+  },
+  "post": {
+   "background": "#0a0b0e",
+   "backgroundGlow": "#121318",
+   "exposure": 1.05,
+   "bloomIntensity": 0.25,
+   "bloomRadius": 0.6,
+   "saturation": 0.9,
+   "vignette": 0.55,
+   "grain": 0.035
+  },
+  "layerOrder": "dye, particles, vorticity"
+ },
+ "tidepool": {
+  "seed": 12,
+  "sim": {
+   "resolution": 320,
+   "dyeScale": 2,
+   "timeScale": 1,
+   "advection": "maccormack",
+   "pressureIterations": 28,
+   "confinement": 0.3,
+   "drag": 0.1,
+   "viscosity": 1
+  },
+  "forcing": {
+   "largeStrength": 0.65,
+   "largeScale": 1.1,
+   "mediumStrength": 0.3,
+   "mediumScale": 0.22,
+   "evolution": 0.06,
+   "stirrers": 4,
+   "stirrerPush": 1.2,
+   "stirrerSwirl": 1.6,
+   "stirrerRadius": 0.045,
+   "stirrerSpeed": 0.07,
+   "pointerStrength": 14,
+   "pointerRadius": 0.04
+  },
+  "dye": {
+   "enabled": true,
+   "opacity": 0.7,
+   "intensity": 1,
+   "blend": "normal",
+   "glow": 0.15,
+   "injection": 1,
+   "injectionRadius": 0.035,
+   "dissipation": 0.08,
+   "palette": [
+    "#0d4a3e",
+    "#16324a",
+    "#3d4a1a",
+    "#0f3a4a"
+   ]
+  },
+  "particles": {
+   "enabled": true,
+   "opacity": 0.8,
+   "intensity": 0.8,
+   "blend": "add",
+   "glow": 0.3,
+   "count": 8192,
+   "lifetime": 9,
+   "lifeJitter": 0.6,
+   "trailLength": 5,
+   "trailDrift": 0.8,
+   "width": 0.5,
+   "softness": 0.3,
+   "roundCaps": false,
+   "deposit": 0.1,
+   "contrast": 1.6,
+   "colorMode": "gradient",
+   "palette": [
+    "#9fe0cf",
+    "#f2e3b3",
+    "#f0a68c",
+    "#c2b6f0"
+   ],
+   "brightnessJitter": 0.7,
+   "spawnBias": 0.15
+  },
+  "vorticity": {
+   "enabled": true,
+   "opacity": 0.6,
+   "intensity": 1.1,
+   "blend": "soft-light",
+   "glow": 0.4,
+   "sensitivity": 0.1,
+   "contrast": 1.6,
+   "positive": [
+    "#081210",
+    "#3f9c86",
+    "#d8fff2"
+   ],
+   "negative": [
+    "#120808",
+    "#a0563f",
+    "#ffe0cc"
+   ]
+  },
+  "post": {
+   "background": "#030807",
+   "backgroundGlow": "#08161a",
+   "exposure": 1.05,
+   "bloomIntensity": 0.5,
+   "bloomRadius": 0.6,
+   "saturation": 1,
+   "vignette": 0.55,
+   "grain": 0.025
+  },
+  "layerOrder": "dye, particles, vorticity"
+ }
+}

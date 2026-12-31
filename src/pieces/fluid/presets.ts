@@ -8,16 +8,16 @@ export interface Preset {
 }
 
 /**
- * Curated starting points. Each is a patch over DEFAULT_SETTINGS (which is
- * itself the first preset, "Nocturne"), so every preset resolves to a full,
- * validated settings object.
+ * Curated starting points. Each is a patch over DEFAULT_SETTINGS, so every
+ * preset resolves to a full, validated settings object. The base has the
+ * particle trails layer off, so presets that show particles switch it on.
  */
 export const PRESETS: readonly Preset[] = [
   {
     id: 'nocturne',
     name: 'Nocturne',
     description: 'All three layers: teal and plum dye under ivory and amber filaments, with copper and teal vortex glow.',
-    settings: {},
+    settings: { particles: { enabled: true } },
   },
   {
     id: 'silk',
@@ -29,6 +29,7 @@ export const PRESETS: readonly Preset[] = [
       forcing: { largeStrength: 0.6, mediumStrength: 0.28, stirrerPush: 1.2, stirrerSwirl: 1.6 },
       dye: { enabled: false, injection: 0.6 },
       particles: {
+        enabled: true,
         count: 8192,
         lifetime: 14,
         trailLength: 5,
@@ -91,6 +92,7 @@ export const PRESETS: readonly Preset[] = [
         palette: ['#1c5a63', '#6a3355', '#2c3f7a', '#7a5a2a'],
       },
       particles: {
+        enabled: true,
         count: 131072,
         lifetime: 9,
         lifeJitter: 0.8,
@@ -119,6 +121,7 @@ export const PRESETS: readonly Preset[] = [
       sim: { confinement: 0.35 },
       dye: { enabled: false },
       particles: {
+        enabled: true,
         count: 12288,
         lifetime: 12,
         trailLength: 4,
@@ -184,6 +187,7 @@ export const PRESETS: readonly Preset[] = [
         dissipation: 0.08,
       },
       particles: {
+        enabled: true,
         count: 8192,
         trailLength: 5,
         trailDrift: 0.8,
@@ -209,7 +213,7 @@ export const PRESETS: readonly Preset[] = [
   },
 ];
 
-export const DEFAULT_PRESET_ID = 'nocturne';
+export const DEFAULT_PRESET_ID = 'ember';
 
 export function findPreset(id: string | null | undefined): Preset {
   return PRESETS.find((p) => p.id === id) ?? PRESETS.find((p) => p.id === DEFAULT_PRESET_ID)!;
