@@ -10,6 +10,7 @@ The page opens on a gallery with one tile per piece. Click a tile to open that p
 |---|---|---|
 | **Fluid** | `fluid` | A layered 2D fluid: dye, particle trails and vorticity glow. |
 | **Flocking** | `flocking` | Thousands of boids with predators, obstacles, several species and currents, painting their paths as fading strokes. |
+| **Galaxy** | `galaxy` | Galaxies in collision: a self-gravitating N-body system of tens of thousands of stars in dark halos, seen from a slowly orbiting camera. |
 | **Life** | `life` | Conway's Game of Life and other Life-like rules, as glowing cells with fading trails. |
 | **Cyclic** | `cyclic` | A cyclic cellular automaton: noise that organises itself into turning spirals. |
 | **Brian's Brain** | `brain` | Brian's Brain and other "Generations" rules: cells that fire, rest and recover. |
@@ -104,6 +105,35 @@ The panel has every rule for each species, the predators, obstacles, wind, flow 
 | ![](docs/images/flocking-tribes.jpg) | **Three Tribes** (`tribes`) | 3 species that shun each other | Saffron, rose and cyan species with negative kinship, so the sky divides into separate rivers. |
 | ![](docs/images/flocking-orbits.jpg) | **Orbits** (`orbits`) | attractors | Violet and amber flocks drawn into slow orbits around two wandering attractors. |
 | ![](docs/images/flocking-gale.jpg) | **Gale** (`gale`) | gusting wind, wrapped edges, a predator | Long streaks of bone and rust that never stop moving. |
+
+## Galaxy
+
+Disk galaxies built close to equilibrium, then set on collision courses. Every star is a particle in a gravitational N-body simulation on the GPU. Spiral arms and bars grow out of the disks' own self-gravity, and encounters throw out tidal tails, bridges and rings before the galaxies sink together into one remnant. The camera sits far off in 3D and orbits slowly. Stars are coloured by population: warm old bulges, blue young stars along the arms, pink starbirth where gas is compressed, and dust lanes against the light behind them.
+
+![Tidal Embrace, the default preset, mid-collision](docs/images/galaxy-embrace.jpg)
+
+The default, **Tidal Embrace**, is a merger that goes from two spirals through first passage, tails and a double nucleus to a single remnant in about a minute and a half, then fades and starts over with a new seed.
+
+### Galaxy controls
+
+- **Drag** to orbit the camera, **wheel** to zoom.
+- **H** hides or shows the panel. **Space** pauses, **.** steps one frame while paused.
+- **R** restarts the scene, **N** restarts it with a new seed. **1 to 8** switch presets. **Esc** goes back to the gallery.
+
+The panel has the scenario (spiral, barred, flyby, merger, ring, group), the star count (16k to 512k), the number of massive sources, time speed, softening, halo friction, gas drag and the cycle length; the galaxies' build (halo and bulge mass, Toomre Q, young star and gas shares, thickness); the camera (distance, elevation, azimuth, orbit speed, sway, field of view); the stars (size, brightness, colour by population, galaxy, speed or Doppler shift, starburst glow, trails); glow and dust; and the finish (palette, exposure, bloom, saturation, vignette, grain). Buttons pause, restart, reseed, save a PNG and copy the settings as JSON. URL parameters: `?preset=<id>`, `?seed=<n>`, `?stars=<n>`, `?warmup=<time>` and `?ui=0`.
+
+### Galaxy presets
+
+| | Preset | Scenario | Idea |
+|---|---|---|---|
+| ![](docs/images/galaxy-embrace.jpg) | **Tidal Embrace** (`embrace`, default) | merger | Two spirals on a parabolic orbit: tidal tails, a bridge, then one glowing remnant. Starts over with a new seed. |
+| ![](docs/images/galaxy-whirlpool.jpg) | **Whirlpool** (`whirlpool`) | flyby | A small companion swings past a large disk and raises two grand-design arms and a bridge. |
+| ![](docs/images/galaxy-bar.jpg) | **Barred Spiral** (`bar`) | barred | A heavy, cold disk in a light halo. A bar grows out of the noise and drives two trailing arms. |
+| ![](docs/images/galaxy-spiral.jpg) | **Lone Spiral** (`spiral`) | spiral | A single disk slowly breaking into flocculent arms lit by young stars. |
+| ![](docs/images/galaxy-cartwheel.jpg) | **Cartwheel** (`cartwheel`) | ring | A compact galaxy drops through the centre of a face-on disk and sends a ring of starbirth rolling out. |
+| ![](docs/images/galaxy-gathering.jpg) | **Gathering** (`gathering`) | group, 131k stars | Four galaxies of different sizes, each in its own colour, falling together and merging. |
+| ![](docs/images/galaxy-long-exposure.jpg) | **Long Exposure** (`long-exposure`) | merger | The collision in silver with light trails, as on a plate exposed for an age. Stars coloured by speed. |
+| ![](docs/images/galaxy-doppler.jpg) | **Doppler** (`doppler`) | merger, edge-on | Each star tinted by its motion along the line of sight: approaching cool, receding warm. |
 
 ## Cellular automata
 
@@ -236,6 +266,59 @@ Issuing the draw costs about 0.1 ms of CPU. A frame is about 4.5 ms at the defau
 
 `window.__physicsArt.piece.stats` shows the live numbers (`simMs`, `gpuMs`, `drawMs`, `pairsPerAgent`, `fps`).
 
+## How the galaxy works
+
+### Method (`src/pieces/galaxy/model.ts`, `nbody.ts`, `shaders/sim.ts`)
+
+Each galaxy has three parts:
+
+- **A dark halo and bulge** (Hernquist profiles) carried by one massive moving body. Galaxies are mostly dark matter, and a smooth halo is what keeps a thin disk from heating up and puffing out within a few turns.
+- **Massive sources**: the first M stars (4096 by default) carry the whole disk mass in equal shares and attract every star and every halo, with Plummer softening.
+- **Tracers**: the other N - M stars have no mass. They move in the field of the halos and sources, which is what lets the piece show hundreds of thousands of stars.
+
+Forces are pairwise and antisymmetric (each halo feels the sources' pull back on it, and halos pull on each other), so total momentum is conserved and so is energy, apart from the deliberate halo friction. That friction is a pairwise drag between halos, scaled up so that galaxies that pass close actually merge, standing in for dynamical friction from halo particles the simulation does not have.
+
+Integration is a drift-kick-drift leapfrog, which is symplectic: two GPU passes per step over RGBA32F state textures, one texel per star. The kick pass sums the sources directly. Their half-step positions are copied on the GPU into uniform buffers first, since every fragment reads the same source at the same moment and constant memory serves that faster than texture fetches. One step runs per frame, stretched up to 1.5 times the base step on a slow frame, so a slow GPU slows the simulation clock rather than the frame rate.
+
+**Why direct summation over a few thousand sources.** A tree code or particle mesh scales better on paper, but in WebGL2 there are no compute shaders or atomics to build a tree or scatter mass onto a grid each frame. Direct summation is one regular loop that the GPU runs at full rate, it is exact for the chosen softening, and it conserves momentum to rounding. 4096 sources keep the disk's own noise low enough for smooth arms (the force error against all-pairs gravity is under 4% RMS, see the tests), while tracers make the star count cheap: cost grows as N × M, not N².
+
+**Gas, starbirth and dust.** Gas tracers (and young stars, more weakly) relax toward the mean velocity of the nearby sources, so they lose random motion and stay cold, the way gas does, and trace arms and tidal features sharply. Each young star and gas tracer also tracks how far the local density has risen above its own recent history, and lights up when it is compressed, as arms and collisions trigger star formation. Gas is drawn only as emission glow and as dust that dims the light behind it.
+
+### Initial conditions (`initial.ts`)
+
+Each disk is exponential in radius and sech² in height. The rotation curve is computed from the halo and bulge profiles plus the actual sampled sources with their softening, averaged around the disk, so the circular speed at each radius balances the real force. Radial and vertical dispersions follow a Toomre Q, with the asymmetric drift correction; the bulge is set up from the Jeans equation. Encounters put the galaxies on parabolic (or chosen) Kepler orbits around their common centre of mass.
+
+### Rendering (`renderer.ts`, `shaders/render.ts`)
+
+Stars are additive point sprites into a half-float HDR buffer, with an optional fading trail buffer. A half-resolution pass adds diffuse starlight, gas emission and dust opacity from a subset of the stars. A faint field of background stars comes from a hash of the vertex index. The composite applies the dust and glow, and the shared bloom and finishing pass (`src/gl/post.ts`) does the tone curve.
+
+### Performance
+
+Measured in Chrome (ANGLE on Metal) on an Apple M3 Pro at 1440×900. Other GPU work shared the machine during most of the measurements, so the step and draw costs are minima over GPU timer queries (`EXT_disjoint_timer_query_webgl2`) taken in a quiet window, and the frame rates are what a run actually held.
+
+GPU time per simulation step and per drawn frame, quiet window:
+
+| Stars / sources | Step | Drawing |
+|---|---|---|
+| 16,384 / 1,024 | 2.4 ms | 3.0 ms |
+| 65,536 / 1,024 | 2.5 ms | 5.2 ms |
+| 65,536 / 2,048 | 5.2 ms | 3.7 ms |
+| **65,536 / 4,096 (default)** | **6.6 ms** | **4.7 ms** |
+
+Frame rate held in a live run (one step per frame), with other GPU work competing:
+
+| Stars / sources | Frames per second |
+|---|---|
+| **65,536 / 4,096 (default)** | **60** |
+| 131,072 / 4,096 | 60 |
+| 131,072 / 2,048 (Gathering) | 60 |
+| 262,144 / 4,096 | 22 |
+| 524,288 / 4,096 (largest) | 15 |
+| 524,288 / 2,048 | 20 |
+| 524,288 / 1,024 | 37 |
+
+The default holds 60 frames per second at about half the GPU's capacity, and still does with other work competing for it. Beyond about 131k stars the cost of N × M takes over. At the largest count, fewer sources (the panel goes down to 1024) trade some smoothness of the disk for speed. `window.__physicsArt.piece.stats` shows the live numbers, and `piece.gpuTimes()` measures a step and a frame with timer queries.
+
 ## Layout
 
 ```
@@ -251,12 +334,13 @@ src/
     types.ts             the piece interface
     fluid/               solver, particles, renderer, forcing, settings, presets, panel
     flocking/            boids, spatial grid, environment, renderer, settings, presets, panel
+    galaxy/              N-body model, initial conditions, GPU passes, camera, renderer, settings, presets, panel
     life/ brain/         presets for the Life-like and Generations rules
     cyclic/ elementary/  rule shaders and presets
 public/thumbnails/       one gallery thumbnail per piece
 tests/
-  unit/                  settings, presets, colour, forcing, flocking rules, registry, tiles (Node)
-  gpu/                   solver, particle and automaton numerics (headless Chrome)
+  unit/                  settings, presets, colour, forcing, flocking rules, gravity, registry, tiles (Node)
+  gpu/                   solver, particle, N-body and automaton numerics (headless Chrome)
 ```
 
 Each piece is a folder under `src/pieces/` that exports a `PieceDefinition`. To add one, add its folder, list it in `src/pieces/registry.ts` and put a 16:10 JPEG thumbnail at `public/thumbnails/<id>.jpg`. The tests check that every piece has one.
@@ -281,6 +365,18 @@ Flocking:
 - An agent flying straight at an obstacle steers around it without touching. With avoidance off it would hit, and it is still never let inside. The obstacle layouts keep stones apart and on the canvas.
 - A head-on force turns an agent at its speed floor. Speeds stay in range and steering edges keep the flock on the canvas. Wrapping edges keep agents on the torus without long jumps in their trails. A step is deterministic for a seed. The flow field is divergence free with the requested strength.
 - The settings schema covers every leaf, each experiment has an on/off switch, and every preset is valid with a dark ground, distinct species colours and, between them, every experiment.
+
+Galaxy (the GPU tests run the real shaders):
+
+- The Hernquist halo force matches the enclosed mass, GM(r)/r², to 10⁻⁵.
+- Force against all-pairs gravity: with 4096 sources standing in for a disk of 65k stars, the force on the stars is within 5% RMS (measured 3.7%) and the disk's own part within 20% (15.2%). Going from 1024 to 4096 sources cuts the error by about half, as 1/√M predicts.
+- The GPU force matches the CPU reference to 1.1 × 10⁻⁶ (largest acceleration 5.7).
+- Conservation: a Plummer sphere of 2048 bodies over 5000 steps keeps energy within 7 × 10⁻⁷ and momentum at rounding level. Two halos on a bound orbit keep energy within 10⁻⁵ over about 14 orbits, on the CPU and the GPU.
+- A star on a circular orbit around a halo stays circular: its radius stays within 2 × 10⁻⁵ of 3 over 20 turns.
+- A cold disk's initial rotation balances its potential: circular speed against the measured force has a mean ratio within 2% of 1 (measured 1.005) and under 8% RMS, and the rotation curve is flat in the outer disk.
+- With halo friction, two galaxies on a merger orbit sink together, momentum stays conserved and energy only falls.
+- Every scenario starts with its centre of mass at rest, sources first and every population present. A parabolic encounter has zero orbital energy and the requested pericentre.
+- The settings schema covers every leaf, every preset resolves to valid settings with a dark ground, and every palette is complete.
 
 Cellular automata (the GPU tests run the real shaders):
 
