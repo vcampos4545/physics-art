@@ -2,7 +2,7 @@ import { type RGB, hexToLinear, mixRgb } from '../../lib/color';
 import { mulberry32 } from '../../lib/random';
 import { MAX_MODES, MAX_STIRRERS } from './shaders/solver';
 import type { FluidSettings } from './settings';
-import type { DyeSource, ForceInputs } from './solver';
+import type { DyeSource, ForceInputs, PlumeInputs } from './solver';
 
 // Internal scales that turn the panel's friendly 0..few numbers into
 // accelerations in domain units / s^2 (the canvas is one unit tall).
@@ -11,6 +11,13 @@ const LARGE_GYRES = 5;
 const MEDIUM_GYRES = 11;
 const STIRRER_ACCEL = 0.25;
 const POINTER_ACCEL = 0.05;
+/** Acceleration per unit of plume buoyancy, weight and jet. */
+const BUOYANCY_ACCEL = 0.1;
+const JET_ACCEL = 0.25;
+/** The plume's smoke leaves a wider footprint than its heat, so cool smoke wraps the hot core. */
+const SMOKE_SPREAD = 1.4;
+/** Loss rate per second at the top of the vent band. */
+const VENT_RATE = 3;
 
 /** A drifting Gaussian gyre: a patch of rotational forcing. */
 interface Gyre {
@@ -73,6 +80,9 @@ export class Forcing {
   readonly dyeSources: DyeSource[] = [];
   readonly spawnPoints = new Float32Array(MAX_STIRRERS * 4);
   spawnCount = 0;
+  /** The plume's inputs this frame, or null when the plume is off. */
+  plume: PlumeInputs | null = null;
+  private plumePhase = [0, 0, 0];
 
   constructor(seed: number) {
     this.reseed(seed);
@@ -115,6 +125,40 @@ export class Forcing {
         spin: rnd() < 0.5 ? -1 : 1,
       });
     }
+    this.plumePhase = [rnd() * Math.PI * 2, rnd() * Math.PI * 2, rnd() * Math.PI * 2];
+  }
+
+  /**
+   * The plume source at time t: it sways sideways around its home position
+   * and its jet leans with the sway, on incommensurate periods so the plume
+   * never settles into a still column.
+   */
+  plumeSource(s: FluidSettings, t: number, width: number): PlumeInputs {
+    const p = s.plume;
+    const w = Math.PI * 2 * p.wobbleSpeed * 0.25;
+    const [a, b, c] = this.plumePhase;
+    const sway = Math.sin(w * t + a) * 0.7 + Math.sin(2.31 * w * t + b) * 0.3;
+    const lean = Math.sin(1.73 * w * t + c) * 0.6 + sway * 0.4;
+    const flicker = 1 + 0.25 * p.wobble * Math.sin(3.7 * w * t + b);
+    const x = Math.min(width - p.radius, Math.max(p.radius, p.x * width + sway * p.wobble * p.radius * 2));
+    const tilt = lean * p.wobble * 0.5;
+    const jet = p.jet * JET_ACCEL * flicker;
+    return {
+      buoyancy: p.buoyancy * BUOYANCY_ACCEL,
+      weight: p.weight * BUOYANCY_ACCEL,
+      x,
+      y: p.y,
+      radius: p.radius,
+      heat: p.heat * flicker,
+      smoke: p.smoke,
+      jetX: jet * Math.sin(tilt),
+      jetY: jet * Math.cos(tilt),
+      ventStart: 1 - p.vent,
+      ventRate: p.vent > 0 ? VENT_RATE : 0,
+      streakPhase: 3.1 * w * t + a,
+      streakDepth: 0.9,
+      tagPhase: -1.9 * w * t + c,
+    };
   }
 
   /** Position of stirrer i at time t, with x in [0, width] and y in [0, 1]. */
@@ -205,6 +249,22 @@ export class Forcing {
       }
     }
     f.stirrerCount = sc;
+
+    // --- plume -------------------------------------------------------------
+    this.plume = s.plume.enabled ? this.plumeSource(s, t, width) : null;
+    if (this.plume && s.plume.smoke > 0) {
+      this.dyeSources.push({
+        x: this.plume.x,
+        y: this.plume.y,
+        radius: this.plume.radius * SMOKE_SPREAD,
+        amount: s.plume.smoke * dt,
+        color: hexToLinear(s.plume.smokeColor),
+      });
+    }
+    if (this.plume && this.spawnCount < MAX_STIRRERS) {
+      this.spawnPoints.set([this.plume.x, this.plume.y, this.plume.radius * 1.6, 0], this.spawnCount * 4);
+      this.spawnCount++;
+    }
   }
 }
 

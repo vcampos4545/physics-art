@@ -22,6 +22,7 @@ export class Renderer {
   private readonly order = new Int32Array(3);
   private readonly positive = new Float32Array(9);
   private readonly negative = new Float32Array(9);
+  private readonly hot = new Float32Array(9);
 
   constructor(
     readonly gl: WebGL2RenderingContext,
@@ -89,6 +90,8 @@ export class Renderer {
     s.layerOrder.split(', ').forEach((id, k) => (this.order[k] = LAYER_IDS.indexOf(id as LayerId)));
     s.vorticity.positive.forEach((c, i) => this.positive.set(hexToLinear(c), i * 3));
     s.vorticity.negative.forEach((c, i) => this.negative.set(hexToLinear(c), i * 3));
+    s.plume.hot.forEach((c, i) => this.hot.set(hexToLinear(c), i * 3));
+    const heat = s.plume.enabled ? solver.heat : null;
 
     const comp = this.composite.use();
     gl.uniform2i(comp.loc('uGrid'), solver.nx, solver.ny);
@@ -104,7 +107,10 @@ export class Renderer {
       .vec3v('uNegative', this.negative)
       .float('uSensitivity', s.vorticity.sensitivity)
       .float('uContrast', s.vorticity.contrast)
-      .float('uTrailContrast', s.particles.contrast);
+      .float('uTrailContrast', s.particles.contrast)
+      .tex('uHeat', (heat?.read ?? solver.dye.read).texture, 3)
+      .float('uHeatTint', heat ? s.plume.tint : 0)
+      .vec3v('uHot', this.hot);
     gl.uniform3iv(comp.loc('uOrder'), this.order);
     this.post.target.bind();
     drawFullscreen(gl);

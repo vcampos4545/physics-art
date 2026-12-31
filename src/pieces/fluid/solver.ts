@@ -27,6 +27,34 @@ export interface DyeSource {
   color: [number, number, number];
 }
 
+/** Streaks per source radius: high enough that they add no net heat (exp(-k^2 / 4) is tiny). */
+export const STREAK_FREQUENCY = 7;
+
+/** The smoke plume, in domain units and seconds. */
+export interface PlumeInputs {
+  /** Upward acceleration per unit of temperature. */
+  buoyancy: number;
+  /** Downward acceleration per unit of smoke. */
+  weight: number;
+  /** Source centre and Gaussian radius. */
+  x: number;
+  y: number;
+  radius: number;
+  /** Heat and smoke added per second at the source's peak. */
+  heat: number;
+  smoke: number;
+  /** Jet acceleration at the source centre. */
+  jetX: number;
+  jetY: number;
+  /** Height where the vent band under the top edge starts, and its loss rate per second. */
+  ventStart: number;
+  ventRate: number;
+  /** Fine streaks across the source: their phase now, depth (0..1) and the colour tag's phase. */
+  streakPhase: number;
+  streakDepth: number;
+  tagPhase: number;
+}
+
 export interface SolverOptions {
   /** Velocity grid size in cells. */
   nx: number;
@@ -59,9 +87,12 @@ export class FluidSolver {
   private readonly velBack: Target;
   private readonly dyeFwd: Target;
   private readonly dyeBack: Target;
+  /** Plume temperature (R) and smoke (G) at dye resolution, made on first use. */
+  private heatField: { field: PingPong; fwd: Target; back: Target } | null = null;
 
   private readonly programs: Record<
-    'advectVel' | 'maccormackVel' | 'advectField' | 'maccormackField' | 'vorticity' | 'confinement' | 'forces' | 'divergence' | 'sor' | 'gradient' | 'scale' | 'inject',
+    | 'advectVel' | 'maccormackVel' | 'advectField' | 'maccormackField' | 'vorticity' | 'confinement' | 'forces'
+    | 'divergence' | 'sor' | 'gradient' | 'scale' | 'inject' | 'buoyancy' | 'heatInject' | 'vent',
     Program
   >;
   private readonly sourceData = new Float32Array(4 * (S.MAX_STIRRERS + 1));
@@ -69,7 +100,7 @@ export class FluidSolver {
 
   constructor(
     readonly gl: WebGL2RenderingContext,
-    caps: GLCaps,
+    private readonly caps: GLCaps,
     opts: SolverOptions,
   ) {
     this.nx = opts.nx;
@@ -103,6 +134,9 @@ export class FluidSolver {
       gradient: p('gradient-subtract', S.GRADIENT_SUBTRACT),
       scale: p('scale', S.SCALE),
       inject: p('dye-inject', S.DYE_INJECT),
+      buoyancy: p('buoyancy', S.BUOYANCY),
+      heatInject: p('heat-inject', S.HEAT_INJECT),
+      vent: p('vent', S.VENT),
     };
     this.reset();
   }
@@ -119,6 +153,26 @@ export class FluidSolver {
     this.vorticity.clear();
     this.confinementForce.clear();
     this.dye.clear();
+    this.heatField?.field.clear();
+  }
+
+  /** The plume's heat field (R temperature, G smoke), or null until the plume first runs. */
+  get heat(): PingPong | null {
+    return this.heatField?.field ?? null;
+  }
+
+  /** The heat field, made (cleared) on first use; it shares the dye's resolution. */
+  ensureHeat(): PingPong {
+    if (!this.heatField) {
+      const f = formats(this.gl, this.caps);
+      this.heatField = {
+        field: new PingPong(this.gl, this.dyeWidth, this.dyeHeight, f.rgba16),
+        fwd: new Target(this.gl, this.dyeWidth, this.dyeHeight, f.rgba16),
+        back: new Target(this.gl, this.dyeWidth, this.dyeHeight, f.rgba16),
+      };
+      this.heatField.field.clear();
+    }
+    return this.heatField.field;
   }
 
   private grid(prog: Program): Program {
@@ -148,6 +202,27 @@ export class FluidSolver {
       .vec4v('uStirrers', f.stirrers)
       .vec4v('uStirrerParams', f.stirrerParams)
       .int('uStirrerCount', f.stirrerCount);
+    this.velocity.write.bind();
+    drawFullscreen(gl);
+    this.velocity.swap();
+  }
+
+  /** Buoyancy from the heat field, the source's jet and the damping vent band. */
+  applyBuoyancy(p: PlumeInputs, dt: number): void {
+    const gl = this.gl;
+    const heat = this.ensureHeat();
+    const prog = this.grid(this.programs.buoyancy.use());
+    gl.uniform2i(prog.loc('uFieldSize'), heat.width, heat.height);
+    prog
+      .tex('uVelocity', this.velocity.read.texture, 0)
+      .tex('uHeat', heat.read.texture, 1)
+      .vec2('uFieldToCell', this.nx / heat.width, this.ny / heat.height)
+      .float('uDt', dt)
+      .float('uBuoyancy', p.buoyancy)
+      .float('uWeight', p.weight)
+      .vec4('uSource', p.x, p.y, p.radius, 0)
+      .vec2('uJet', p.jetX, p.jetY)
+      .vec2('uVent', p.ventStart, p.ventRate);
     this.velocity.write.bind();
     drawFullscreen(gl);
     this.velocity.swap();
@@ -253,22 +328,71 @@ export class FluidSolver {
     this.advectField(this.dye, this.dyeFwd, this.dyeBack, dt, scheme, decay);
   }
 
-  /** Advect any cell-centred field (used for dye, and directly by tests). */
-  advectField(field: PingPong, fwd: Target, back: Target, dt: number, scheme: AdvectionScheme, decay = 1): void {
+  /** Add the plume source's heat and smoke for one step of length dt. */
+  injectHeat(p: PlumeInputs, dt: number): void {
+    const heat = this.ensureHeat();
+    const prog = this.programs.heatInject.use();
+    prog
+      .tex('uSource', heat.read.texture, 0)
+      .vec2('uFieldToDomain', this.width / heat.width, 1 / heat.height)
+      .vec4('uPlume', p.x, p.y, p.radius, 0)
+      .vec2('uAmount', p.heat * dt, p.smoke * dt)
+      .vec4('uStreaks', STREAK_FREQUENCY, p.streakPhase, p.streakDepth, p.tagPhase);
+    heat.write.bind();
+    drawFullscreen(this.gl);
+    heat.swap();
+  }
+
+  /** Carry heat and smoke with the flow; heat cools and smoke thins at their own rates. */
+  advectHeat(dt: number, scheme: AdvectionScheme, cooling: number, thinning: number): void {
+    const heat = this.ensureHeat();
+    const h = this.heatField!;
+    // The colour tag (B) is a share of the heat, so it cools with it.
+    this.advectField(heat, h.fwd, h.back, dt, scheme, [cooling, thinning, cooling, 1]);
+  }
+
+  /** Fade the heat field and the dye inside the vent band under the top edge. */
+  vent(p: PlumeInputs, dt: number): void {
+    if (p.ventRate <= 0 || p.ventStart >= 1) return;
+    for (const field of [this.ensureHeat(), this.dye]) {
+      const prog = this.programs.vent.use();
+      prog
+        .tex('uSource', field.read.texture, 0)
+        .vec2('uFieldToDomain', this.width / field.width, 1 / field.height)
+        .vec3('uVent', [p.ventStart, 1, p.ventRate * dt]);
+      field.write.bind();
+      drawFullscreen(this.gl);
+      field.swap();
+    }
+  }
+
+  /**
+   * Advect any cell-centred field (used for dye, heat, and directly by tests).
+   * decay multiplies the result: one factor for every channel, or one per channel.
+   */
+  advectField(
+    field: PingPong,
+    fwd: Target,
+    back: Target,
+    dt: number,
+    scheme: AdvectionScheme,
+    decay: number | readonly [number, number, number, number] = 1,
+  ): void {
     const gl = this.gl;
+    const d = typeof decay === 'number' ? [decay, decay, decay, decay] : decay;
     const adv = this.grid(this.programs.advectField.use());
     gl.uniform2i(adv.loc('uFieldSize'), field.width, field.height);
     adv
       .tex('uVelocity', this.velocity.read.texture, 0)
       .vec2('uFieldToCell', this.nx / field.width, this.ny / field.height);
     if (scheme === 'semi-lagrangian') {
-      adv.tex('uSource', field.read.texture, 1).float('uDt', dt).float('uDecay', decay);
+      adv.tex('uSource', field.read.texture, 1).float('uDt', dt).vec4('uDecay', d[0], d[1], d[2], d[3]);
       field.write.bind();
       drawFullscreen(gl);
       field.swap();
       return;
     }
-    adv.tex('uSource', field.read.texture, 1).float('uDt', dt).float('uDecay', 1);
+    adv.tex('uSource', field.read.texture, 1).float('uDt', dt).vec4('uDecay', 1, 1, 1, 1);
     fwd.bind();
     drawFullscreen(gl);
     adv.tex('uSource', fwd.texture, 1).float('uDt', -dt);
@@ -282,7 +406,7 @@ export class FluidSolver {
       .tex('uBackward', back.texture, 3)
       .vec2('uFieldToCell', this.nx / field.width, this.ny / field.height)
       .float('uDt', dt)
-      .float('uDecay', decay);
+      .vec4('uDecay', d[0], d[1], d[2], d[3]);
     field.write.bind();
     drawFullscreen(gl);
     field.swap();
@@ -290,8 +414,9 @@ export class FluidSolver {
 
   // ---- full step ----------------------------------------------------------
 
-  step(f: ForceInputs, opts: { scheme: AdvectionScheme; pressureIterations: number }): void {
+  step(f: ForceInputs, opts: { scheme: AdvectionScheme; pressureIterations: number; plume?: PlumeInputs | null }): void {
     this.applyForces(f);
+    if (opts.plume) this.applyBuoyancy(opts.plume, f.dt);
     this.advectVelocity(f.dt, opts.scheme);
     this.project(opts.pressureIterations);
     this.computeVorticity();
@@ -300,6 +425,11 @@ export class FluidSolver {
   dispose(): void {
     for (const t of [this.velocity, this.pressure, this.dye]) t.dispose();
     for (const t of [this.velFwd, this.velBack, this.divergence, this.vorticity, this.confinementForce, this.dyeFwd, this.dyeBack]) t.dispose();
+    if (this.heatField) {
+      this.heatField.field.dispose();
+      this.heatField.fwd.dispose();
+      this.heatField.back.dispose();
+    }
     for (const p of Object.values(this.programs)) p.dispose();
   }
 }

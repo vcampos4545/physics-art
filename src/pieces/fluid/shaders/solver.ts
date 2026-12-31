@@ -88,7 +88,7 @@ uniform sampler2D uSource;
 uniform ivec2 uFieldSize;
 uniform vec2 uFieldToCell;
 uniform float uDt;
-uniform float uDecay;   // multiplicative decay for this pass
+uniform vec4 uDecay;    // multiplicative decay for this pass, per channel
 out vec4 outColor;
 
 void main() {
@@ -104,7 +104,7 @@ uniform sampler2D uBackward;
 uniform ivec2 uFieldSize;
 uniform vec2 uFieldToCell;
 uniform float uDt;
-uniform float uDecay;
+uniform vec4 uDecay;
 out vec4 outColor;
 
 void main() {
@@ -313,4 +313,96 @@ void main() {
     dye = mix(dye, vec4(uSourceColors[s], 1.0), g);
   }
   outColor = dye;
+}`;
+
+
+/**
+ * Buoyancy for the smoke plume (Boussinesq approximation): each vertical face
+ * is pushed up by the temperature and pulled down by the smoke around it,
+ *   dv/dt = buoyancy * T - weight * s,
+ * with T and s read from the heat field (R temperature, G smoke), which may
+ * have a different resolution than the velocity grid. The source adds a
+ * Gaussian jet, and a band under the top edge damps the flow so the plume
+ * thins out there instead of slamming into the ceiling.
+ */
+export const BUOYANCY = HEADER + SAMPLING + /* glsl */ `
+uniform sampler2D uHeat;
+uniform ivec2 uFieldSize;
+uniform vec2 uFieldToCell;
+uniform float uDt;
+uniform float uBuoyancy;   // domain units / s^2 per unit temperature
+uniform float uWeight;     // domain units / s^2 per unit smoke
+uniform vec4 uSource;      // x, y, radius (domain units), unused
+uniform vec2 uJet;         // jet acceleration at the source centre
+uniform vec2 uVent;        // start height (domain units), rate per second
+out vec4 outColor;
+
+vec2 heatAt(vec2 p) { return bilinear(uHeat, p / uFieldToCell, uFieldSize).rg; }
+
+void main() {
+  ivec2 c = ivec2(gl_FragCoord.xy);
+  vec2 vel = texelFetch(uVelocity, c, 0).rg;
+  vec2 pu = vec2(c) + vec2(0.0, 0.5);
+  vec2 pv = vec2(c) + vec2(0.5, 0.0);
+  vec2 hs = heatAt(pv);
+  vel.y += uDt * (uBuoyancy * hs.r - uWeight * hs.g);
+  vec2 du = pu * uH - uSource.xy;
+  vec2 dv = pv * uH - uSource.xy;
+  float r2 = uSource.z * uSource.z;
+  vel.x += uDt * uJet.x * exp(-dot(du, du) / r2);
+  vel.y += uDt * uJet.y * exp(-dot(dv, dv) / r2);
+  // Damp the flow gently in the vent band: enough to calm the ceiling, not
+  // so much that the still fluid acts as a lid.
+  float top = float(uGrid.y) * uH;
+  if (uVent.y > 0.0 && uVent.x < top) {
+    float calm = 0.25 * uVent.y * uDt;
+    vel.x *= exp(-calm * smoothstep(uVent.x, top, pu.y * uH));
+    vel.y *= exp(-calm * smoothstep(uVent.x, top, pv.y * uH));
+  }
+  if (c.x == 0) vel.x = 0.0;
+  if (c.y == 0) vel.y = 0.0;
+  outColor = vec4(vel, 0.0, 1.0);
+}`;
+
+/**
+ * Feed the plume: add heat (R) and smoke (G) with a Gaussian footprint,
+ *   T += heat * dt * exp(-|x - c|^2 / r^2) * (1 + depth * sin(k dx / r + phase)),
+ * so the total added per second is heat * pi r^2 (and likewise for smoke):
+ * the streaks are fine enough (k >= 6) that they integrate to nothing over
+ * the Gaussian, but they make the hot fluid leave the source as filaments.
+ * B is a colour tag carried with the heat (its share of the heat, 0..1), so
+ * neighbouring filaments can take different hot colours.
+ */
+export const HEAT_INJECT = PRECISION + /* glsl */ `
+uniform sampler2D uSource;
+uniform vec2 uFieldToDomain;   // domain units per texel
+uniform vec4 uPlume;           // x, y, radius (domain units), unused
+uniform vec2 uAmount;          // heat and smoke added this step at the peak
+uniform vec4 uStreaks;         // k, heat phase, depth, tag phase
+out vec4 outColor;
+
+void main() {
+  vec4 f = texelFetch(uSource, ivec2(gl_FragCoord.xy), 0);
+  vec2 d = gl_FragCoord.xy * uFieldToDomain - uPlume.xy;
+  float g = exp(-dot(d, d) / (uPlume.z * uPlume.z));
+  float u = d.x / uPlume.z;
+  float heat = uAmount.x * g * (1.0 + uStreaks.z * sin(uStreaks.x * u + uStreaks.y));
+  float tag = 0.5 + 0.5 * sin(0.8 * uStreaks.x * u + uStreaks.w);
+  f.r += heat;
+  f.g += uAmount.y * g;
+  f.b += heat * tag;
+  outColor = f;
+}`;
+
+/** Fade a field inside the band under the top edge, so smoke leaves through the top. */
+export const VENT = PRECISION + /* glsl */ `
+uniform sampler2D uSource;
+uniform vec2 uFieldToDomain;
+uniform vec3 uVent;   // start height, top height (domain units), loss this step
+out vec4 outColor;
+
+void main() {
+  vec4 f = texelFetch(uSource, ivec2(gl_FragCoord.xy), 0);
+  float y = gl_FragCoord.y * uFieldToDomain.y;
+  outColor = f * exp(-uVent.z * smoothstep(uVent.x, uVent.y, y));
 }`;

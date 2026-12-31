@@ -45,6 +45,8 @@ The first piece is a layered 2D fluid. An incompressible Navier-Stokes solver ru
 - **Particle trails**: thousands of Lagrangian particles that ride the velocity field and paint their paths onto a persistent, slowly fading canvas, so the picture keeps a history of the motion.
 - **Vorticity**: the local spin ω = ∂v/∂x − ∂u/∂y, mapped to contrasting gradients for clockwise and counter-clockwise rotation, with brightness and glow.
 
+The solver can also carry a **plume**: a temperature and smoke field fed by a source near the bottom centre that sways and flickers so the column never settles. Heat lifts the fluid and smoke weighs it down (Boussinesq buoyancy, dv/dt = buoyancy · T − weight · s), heat cools to the surroundings, and a vent band under the top edge lets smoke and heat fade out instead of piling up at the ceiling. The dye is then coloured by temperature: hot filaments take a warm-to-hot gradient and glow, and cool back into the smoke's own colour. Only the Plume preset switches it on.
+
 ![Ember Veil, the default preset](docs/images/ember.jpg)
 
 ### Fluid controls
@@ -53,10 +55,10 @@ The first piece is a layered 2D fluid. An incompressible Navier-Stokes solver ru
 - **H** hides or shows the settings panel. Click the panel title to collapse it.
 - **Space** pauses. **.** steps one frame while paused.
 - **R** restarts the simulation.
-- **1 to 7** switch presets.
+- **1 to 8** switch presets.
 - **Esc** goes back to the gallery.
 
-The panel exposes every setting: each layer's on/off, opacity, intensity, blend mode, glow and colours, the layer order, the physics, the forcing and the final look. It also has buttons to save a PNG and to copy the current settings as JSON.
+The panel exposes every setting: each layer's on/off, opacity, intensity, blend mode, glow and colours, the layer order, the physics, the forcing, the plume (buoyancy, smoke weight, ambient cooling, the source and its colours) and the final look. It also has buttons to save a PNG and to copy the current settings as JSON.
 
 URL parameters: `?preset=<id>` picks a preset, `?seed=<n>` picks a seed, and `?ui=0` hides the panel (useful for clean captures).
 
@@ -71,6 +73,9 @@ URL parameters: `?preset=<id>` picks a preset, `?seed=<n>` picks a seed, and `?u
 | ![](docs/images/murmuration.jpg) | **Murmuration** (`murmuration`) | particles, vorticity | Three particle populations (jade, rose, saffron), each released from its own source, braiding together. |
 | ![](docs/images/marbled.jpg) | **Marbled** (`marbled`) | vorticity | Vorticity alone, mapped like marbled paper. |
 | ![](docs/images/tidepool.jpg) | **Tidepool** (`tidepool`) | all three | Trails that drift with the current, so the painted history keeps folding. |
+| ![](docs/images/plume.jpg) | **Plume** (`plume`) | dye (coloured by temperature), vorticity | Rising smoke: a hot, braided core of yellow, orange and green filaments inside a billowing deep-blue envelope. |
+
+![The Plume preset beside the reference look it was tuned to](docs/images/plume-vs-reference.jpg)
 
 ## Flocking
 
