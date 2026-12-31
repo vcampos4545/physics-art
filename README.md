@@ -11,6 +11,7 @@ The page opens on a gallery with one tile per piece. Click a tile to open that p
 | **Fluid** | `fluid` | A layered 2D fluid: dye, particle trails and vorticity glow. |
 | **Flocking** | `flocking` | Thousands of boids with predators, obstacles, several species and currents, painting their paths as fading strokes. |
 | **Galaxy** | `galaxy` | Galaxies in collision: a self-gravitating N-body system of tens of thousands of stars in dark halos, seen from a slowly orbiting camera. |
+| **Event Horizon** | `horizon` | Light bent round a black hole: every pixel's ray traced through curved spacetime, past a disk of luminous silk whose far side is lifted over the shadow. |
 | **Interference** | `interference` | Phased arrays of coherent emitters steering, focusing and twisting beams that interfere, in open space or through slits, lenses, crystals and cavities. |
 | **Ridges** | `ridges` | Luminous ridge lines of layered Perlin noise, each hiding the ones behind it: a flight over mountains, dunes in the wind, a sea at night. |
 | **Fractal Dive** | `fractal` | A slow, endless zoom into the Mandelbrot set, the Burning Ship, the Tricorn, the cubic Multibrot, drifting Julia sets and Newton's method, with no precision floor. |
@@ -143,6 +144,43 @@ The panel has the scenario (spiral, barred, flyby, merger, ring, group), the sta
 | ![](docs/images/galaxy-gathering.jpg) | **Gathering** (`gathering`) | group, 131k stars | Four galaxies of different sizes, each in its own colour, falling together and merging. |
 | ![](docs/images/galaxy-long-exposure.jpg) | **Long Exposure** (`long-exposure`) | merger | The collision in silver with light trails, as on a plate exposed for an age. Stars coloured by speed. |
 | ![](docs/images/galaxy-doppler.jpg) | **Doppler** (`doppler`) | merger, edge-on | Each star tinted by its motion along the line of sight: approaching cool, receding warm. |
+
+## Event Horizon
+
+A black hole drawn with its own light. Every pixel's ray is traced backwards through the curved spacetime around a Schwarzschild black hole, so the shadow, the thin photon ring, the far side of the disk thrown up over and under the hole, and a sky smeared into arcs all come out of the tracing. Nothing is painted on.
+
+![Veil, the default preset](docs/images/horizon-veil.jpg)
+
+The disk is the main material. It is translucent: light from every pass through it adds up, and it hides what lies behind in proportion to its density. Its structure is domain-warped noise sheared by Keplerian rotation, the inner gas turning many times faster than the outer, with concentric lanes and drifting gaps. Generations of structure fade in and out in turn, so the shear never winds it into ever finer spirals, and each new generation starts from a fresh piece of the noise, so it never loops. The side of the disk that comes towards you is brightened and shifted up the palette by the Doppler effect, and the gas deep in the well is reddened by gravity. Both are artistic controls, at 1 for the physical amount.
+
+The sky behind is lensed too: a sparse star field and a soft nebula, each star drawn at its true angular size, so it stretches into an arc near the shadow and into a full Einstein ring when it lines up behind the hole. A glowing body can orbit the hole on a tilted path, and its image splits in two and stretches as it passes behind. A spacetime grid can sink beneath it all, bent by the lensing like everything else.
+
+Three finishes: **luminous** (light on a dark sky), **contours** (the light drawn as fine isophote lines, like a map of it) and **ink** (an etching: the light becomes a wash of ink on paper, its isophotes drawn in a darker line, the shadow solid ink).
+
+The default, **Veil**, keeps changing: the gas flows and its structure evolves, and the camera drifts slowly round the hole.
+
+### Event Horizon controls
+
+- **Drag** to orbit the camera, **wheel** to zoom.
+- **H** hides or shows the panel. **Space** pauses, **.** steps one frame while paused.
+- **R** restarts, **N** restarts with a new seed. **1 to 8** switch presets. **Esc** goes back to the gallery.
+
+The panel has the camera (distance, elevation, azimuth, drift, sway, roll, field of view, where the hole sits in the frame), the disk (inner and outer radius, thickness, density, brightness, turbulence, filaments, fine detail, gaps, structure size, stretch along the orbit, flow speed, evolution, cooling outward), the light (lensing, Doppler, redshift), the background (sky glow, stars and their size, nebula and its scale), the body and the grid (brightness, size, orbit and tilt; brightness, spacing and dip), the look (palette, finish, isophote lines, exposure, glow, saturation, vignette, grain), the quality (resolution, step length, step budget, temporal smoothing, adaptive resolution) and the seed. Buttons pause, restart, reseed, save a PNG and copy the settings as JSON. URL parameters: `?preset=<id>`, `?seed=<n>`, `?warmup=<seconds>` and `?ui=0`.
+
+### Event Horizon presets
+
+| | Preset | Finish | Idea |
+|---|---|---|---|
+| ![](docs/images/horizon-veil.jpg) | **Veil** (`veil`, default) | luminous | Silk threads of slate blue and lilac wound round the dark, turning gold where the gas comes towards you. |
+| ![](docs/images/horizon-furnace.jpg) | **Furnace** (`furnace`) | luminous | A thick, incandescent disk seen almost edge-on, its far side thrown up over the shadow. |
+| ![](docs/images/horizon-nacre.jpg) | **Nacre** (`nacre`) | luminous | A pearl-grey ribbon nearly edge-on, stars smeared into arcs along the rim of the shadow. |
+| ![](docs/images/horizon-abyss.jpg) | **Abyss** (`abyss`) | luminous | From high above: teal rings and gaps spiralling in, a lensed nebula pulled round the hole. |
+| ![](docs/images/horizon-etching.jpg) | **Etching** (`etching`) | ink | Ink on paper: the disk as a wash traced by isophotes, the spacetime grid sinking beneath. |
+| ![](docs/images/horizon-lantern.jpg) | **Lantern** (`lantern`) | luminous | A faint disk and a glowing body on a tilted orbit, its image split and drawn out as it passes behind. |
+| ![](docs/images/horizon-ring.jpg) | **Einstein Ring** (`ring`) | luminous | No disk, only sky: stars and nebula folded into rings around the shadow. |
+| ![](docs/images/horizon-contour.jpg) | **Contour** (`contour`) | contours | The gas drawn as glowing isophotes, like a map of its light, over a tilted grid. |
+
+Inspired by the [black_hole](https://github.com/kavan010/black_hole) simulation by kavan010 (C++ and OpenGL). This piece shares its ideas, not its code: everything here is written fresh from the physics.
 
 ## Interference
 
@@ -473,6 +511,51 @@ Frame rate held in a live run (one step per frame), with other GPU work competin
 
 The default holds 60 frames per second at about half the GPU's capacity, and still does with other work competing for it. Beyond about 131k stars the cost of N × M takes over. At the largest count, fewer sources (the panel goes down to 1024) trade some smoothness of the disk for speed. `window.__physicsArt.piece.stats` shows the live numbers, and `piece.gpuTimes()` measures a step and a frame with timer queries.
 
+## How the event horizon works
+
+### Light around the hole (`src/pieces/horizon/geodesic.ts`, `shaders.ts`)
+
+Lengths are in Schwarzschild radii, so the horizon is at r = 1 and the photon sphere at r = 1.5. A light ray keeps to a plane through the hole, where its orbit u(φ) = 1/r obeys u'' + u = 1.5 u². The same curves come out of a Cartesian equation with no coordinate singularity anywhere:
+
+    d²x/dλ² = −1.5 h² x / r⁵,   h = |x × dx/dλ|, constant along the ray
+
+A fragment shader integrates this for every pixel with classical fourth-order Runge-Kutta, at a step proportional to r (0.1 r by default), so a ray takes small steps near the hole and long ones far out, about a hundred in all. The camera is a static observer: the sideways part of each ray's launch velocity grows by 1/√(1 − 1/r), which gives it exactly the impact parameter that observer sees. A ray stops when it crosses the horizon, or as soon as it is inside the photon sphere and heading in (it can no longer escape), or once it is past an escape radius and heading out. There the rest of its deflection is added analytically: in these coordinates the sideways pull on a near-straight ray is 1.5 b³ / r⁵, so what is still to come past distance s from its closest approach is (1/b)(1 − s(2s² + 3b²)/2r³). A TypeScript copy of the integrator, in double precision, serves the tests.
+
+Lensing strength scales the bending (1 is general relativity, 0 is straight lines).
+
+### The disk
+
+On each step the ray's segment is checked against the disk's slab, |z| < thickness · r, and sampled once or twice where it passes through, at jittered points. Each sample adds emission and absorbs: the gas is translucent, and light from every crossing (the near side, the far side lifted over the hole, the thin rings of light that went round it) adds up.
+
+The structure is domain-warped ridged noise from a 128³ volume of periodic gradient noise, generated on the GPU from the seed's permutation table (`src/lib/noise.ts`) and mipmapped, so distant samples read a smoothed level. Two generations overlap, each living a fixed time and fading in and out with weights that sum to one, blended so that the contrast stays the same. Within a generation the noise is turned with the gas by its Keplerian angle since the generation began. Because the age is bounded, so is the shear. A fixed offset in log r staggers the generations' turnover across the disk, so there is no global pulse. The lanes are a function of radius only, which shear leaves alone.
+
+The temperature falls outward. Colour follows the temperature times the frequency shift g = √(1 − 1.5/r) / (√(1 − 1/r_cam)(1 − Ω ℓ)) for gas on circular orbits (Ω the Keplerian angular speed, ℓ the photon's angular momentum about the axis, conserved along the ray), split into gravity's part and the motion's part so each has its own slider, and brightness goes as g³.
+
+### The picture (`renderer.ts`)
+
+The trace runs at 0.75 pixels per CSS pixel by default, with the sample point jittered inside the pixel every frame. A temporal resolve at screen resolution rebuilds the picture from the jittered samples, clips the history to the spread of the new samples so moving light leaves no ghost, and blends. The photon ring and the thinnest threads stay still and smooth. Then the finish and the shared bloom and tone curve (`src/gl/post.ts`).
+
+The resolution steps down by 8% at a time while frames are being missed, and back up after a long steady spell. A step up that soon misses frames is undone and not tried again for a minute, and a step down that does not make frames faster is undone too (the time went to something else, such as another busy tab), so the resolution does not pump. The history lives at screen resolution, so a step does not flash.
+
+### Performance
+
+Measured in headless Chrome (ANGLE on Metal) on an Apple M3 Pro, with the trace at its default 1080×675 for a 1440×900 window. Other GPU work shared the machine and, during the final runs, held every page (even the empty gallery) to 30 Hz. So the frame rates below were taken with vsync and the frame-rate limit switched off: how many frames the piece can actually draw, everything included (trace, resolve, finish, bloom). Each run is 6 seconds, after 3 seconds of warm-up and a warm-up page:
+
+| Preset | Frames per second uncapped, 1440×900 | Median / 99th percentile frame | Uncapped, 2560×1600 (retina) |
+|---|---|---|---|
+| **Veil (default)** | **211** | 5.9 / 9.5 ms | **165** (8.2 / 11.8 ms) |
+| Furnace | 199 | 6.5 / 10.1 ms | 163 |
+| Nacre | 198 | 6.5 / 10.1 ms | 151 |
+| Abyss | 211 | 4.1 / 7.9 ms | 182 |
+| Etching | 186 | 5.3 / 8.0 ms | 171 |
+| Lantern | 228 | 5.3 / 9.0 ms | 165 |
+| Einstein Ring | 139 to 160 | 6.5 / 9.2 ms | 124 to 191 |
+| Contour | 217 | 5.3 / 9.8 ms | 169 |
+
+That is at least twice the work a steady 60 fps needs. Earlier in the day, with vsync on and the machine less busy, the default held 60.0 fps with no frame over 16.7 ms at both sizes. No run logged a console error from the piece. (The only message is a 404 for the browser's automatic favicon request: the site has no favicon.)
+
+`window.__physicsArt.piece.stats` shows the live numbers, and `piece.timings()` times the trace and a whole frame.
+
 ## How the interference works
 
 ### Arrays (`src/pieces/interference/arrays.ts`, `physics.ts`)
@@ -619,6 +702,7 @@ src/
     fluid/               solver, particles, renderer, forcing, settings, presets, panel
     flocking/            boids, spatial grid, environment, renderer, settings, presets, panel
     galaxy/              N-body model, initial conditions, GPU passes, camera, renderer, settings, presets, panel
+    horizon/             geodesics and the camera, the trace, resolve and finish shaders, renderer, palettes, settings, presets, panel
     interference/        array physics, arrays over time, wave medium, analytic and wave GPU passes, renderer, settings, presets, panel
     ridges/              noise terrain and motion, height and line shaders, renderer, palettes, settings, presets, panel
     fractal/             fixed-point references, perturbation, cycles, target choice, worker, shaders, renderer, palettes, settings, presets, panel
@@ -627,8 +711,8 @@ src/
     cyclic/ elementary/  rule shaders and presets
 public/thumbnails/       one gallery thumbnail per piece
 tests/
-  unit/                  settings, presets, colour, forcing, flocking rules, gravity, array physics, ridge terrain, fractal perturbation, cycles and dives, reaction-diffusion model and controller, registry, tiles (Node)
-  gpu/                   solver, particle, N-body, wave, ridge, reaction-diffusion and automaton numerics (headless Chrome)
+  unit/                  settings, presets, colour, forcing, flocking rules, gravity, light around a black hole, array physics, ridge terrain, fractal perturbation, cycles and dives, reaction-diffusion model and controller, registry, tiles (Node)
+  gpu/                   solver, particle, N-body, geodesic, wave, ridge, reaction-diffusion and automaton numerics (headless Chrome)
 ```
 
 Each piece is a folder under `src/pieces/` that exports a `PieceDefinition`. To add one, add its folder, list it in `src/pieces/registry.ts` and put a 16:10 JPEG thumbnail at `public/thumbnails/<id>.jpg`. The tests check that every piece has one.
@@ -665,6 +749,17 @@ Galaxy (the GPU tests run the real shaders):
 - With halo friction, two galaxies on a merger orbit sink together, momentum stays conserved and energy only falls.
 - Every scenario starts with its centre of mass at rest, sources first and every population present. A parabolic encounter has zero orbital energy and the requested pericentre.
 - The settings schema covers every leaf, every preset resolves to valid settings with a dark ground, and every palette is complete.
+
+Event Horizon (the GPU tests run the real shaders; the integrator is the trace shader's own loop, built with a switch that reads rays from a texture and writes where they ended):
+
+- Capture: rays aimed 1% and 0.2% inside the critical impact parameter b = 3√3/2 rs fall in, and rays 1% and 0.2% outside escape after skimming the photon sphere (closest approach 1.637 and 1.558 rs). With a finer step the same holds at 0.1%.
+- Weak field: the deflection times b/2 falls towards 1 as b grows (1.064, 1.030, 1.011, 1.005 and 1.0027 for b = 25 to 400 rs), with the next order shrinking as 1/b. The full deflection matches the exact integral, strong field included: 5 × 10⁻⁵ rad at b = 2.7, 1.6 × 10⁻⁵ at b = 3, under 3 × 10⁻⁶ at b = 4 to 10.
+- Step refinement converges at fourth order: at b = 3 the error goes 5.3 × 10⁻³, 2.5 × 10⁻⁴, 1.6 × 10⁻⁵ for steps of 0.4, 0.2 and 0.1 r, down to the single-precision floor near 7 × 10⁻⁶. Rays handed to the analytic tail at 40 rs end within 2 × 10⁻⁵ rad of rays followed to 1500 rs.
+- In the rendered picture, the shadow's edge sits where a static observer sees it, sin θ = (3√3/2) √(1 − rs/r) / r, to within 1.5 pixels at r = 12 and 30, on both sides.
+- Light from the far side of the disk shows over the top of the shadow, and is gone when lensing is switched off.
+- Every preset's picture is identical for the same seed and moment, and changes with the moment and with the seed.
+- On the CPU: the exact deflection diverges at the critical impact parameter and falls as 2 rs / b far out; the launch gives a static observer's impact parameter; the capture threshold, fourth-order convergence and shadow angle hold in double precision; the camera's frame is orthonormal; the motion is continuous and a speed change bends it without a jump.
+- The settings schema covers every leaf, every preset is valid at the default quality, the presets cover every finish, a view from high above and one edge-on, a disk-less sky, the body and the grid, the default keeps moving and is not the orange palette, and every palette is complete, with a dark sky and a ramp that brightens.
 
 Interference (the GPU tests run the real shaders):
 
