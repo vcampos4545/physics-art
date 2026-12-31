@@ -6,13 +6,14 @@ import { fluidPiece } from './fluid';
 import { galaxyPiece } from './galaxy';
 import { interferencePiece } from './interference';
 import { lifePiece } from './life';
+import { ridgesPiece } from './ridges';
 import type { PieceDefinition } from './types';
 
 /**
  * Every piece in the series, in the order the landing page shows them. Each
  * one also needs a thumbnail at public/thumbnails/<id>.jpg.
  */
-export const PIECES: readonly PieceDefinition[] = [fluidPiece, flockingPiece, galaxyPiece, interferencePiece, lifePiece, cyclicPiece, brainPiece, elementaryPiece];
+export const PIECES: readonly PieceDefinition[] = [fluidPiece, flockingPiece, galaxyPiece, interferencePiece, ridgesPiece, lifePiece, cyclicPiece, brainPiece, elementaryPiece];
 
 /** The piece with this id, or null (the landing page) for none or an unknown id. */
 export function findPiece(id: string | null): PieceDefinition | null {
