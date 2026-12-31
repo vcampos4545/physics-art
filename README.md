@@ -13,6 +13,7 @@ The page opens on a gallery with one tile per piece. Click a tile to open that p
 | **Galaxy** | `galaxy` | Galaxies in collision: a self-gravitating N-body system of tens of thousands of stars in dark halos, seen from a slowly orbiting camera. |
 | **Interference** | `interference` | Phased arrays of coherent emitters steering, focusing and twisting beams that interfere, in open space or through slits, lenses, crystals and cavities. |
 | **Ridges** | `ridges` | Luminous ridge lines of layered Perlin noise, each hiding the ones behind it: a flight over mountains, dunes in the wind, a sea at night. |
+| **Fractal Dive** | `fractal` | A slow, endless zoom into the Mandelbrot set, the Burning Ship, the Tricorn, the cubic Multibrot, drifting Julia sets and Newton's method, with no precision floor. |
 | **Life** | `life` | Conway's Game of Life and other Life-like rules, as glowing cells with fading trails. |
 | **Cyclic** | `cyclic` | A cyclic cellular automaton: noise that organises itself into turning spirals. |
 | **Brian's Brain** | `brain` | Brian's Brain and other "Generations" rules: cells that fire, rest and recover. |
@@ -209,6 +210,46 @@ The panel has the motion (lead, blend, pulses, speed), the noise (scale, octaves
 | ![](docs/images/ridges-sumi.jpg) | **Ink and Mist** (`sumi`) | fly | A few broad ridges in grey wash, one behind the other, and a single vermilion sun. |
 | ![](docs/images/ridges-aurora.jpg) | **Aurora** (`aurora`) | fly | No moon, only colour: indigo, jade and orchid drifting across restless hills. |
 | ![](docs/images/ridges-eclipse.jpg) | **Eclipse** (`eclipse`) | fly | A black sun over a jagged range that only its corona lights. |
+
+## Fractal Dive
+
+A slow zoom into a fractal that never ends. The view keeps falling toward the boundary of the set, where the detail is, choosing its own way as it goes. Zoom speed is constant in log scale, so every doubling takes the same time. There is no precision floor: in the browser the default dive is still sharp past 10^160, and the tests take it past 10^200.
+
+![Gilded Descent, the default preset, about 10^20 deep](docs/images/fractal-gilded.jpg)
+
+Six fractals, in one piece with a picker:
+
+- **Mandelbrot** (z² + c), **Burning Ship** (folded into the first quadrant every step), **Tricorn** (z̄² + c) and the cubic **Multibrot** (z³ + c), parameter-plane sets, dived with perturbation against a high-precision reference orbit.
+- **Julia** (z² + c for a fixed c that slowly drifts) and **Newton** (the basins of Newton's method for a cubic whose roots drift), dynamical-plane fractals, dived into a repelling periodic point, where they are exactly self-similar.
+
+The dive picks its targets itself. Every few seconds a worker probes the view, scores places by how much boundary threads through them, how varied their escape times are and how close they are to where the dive is already heading, walks the best onto the boundary and computes a new reference orbit there. The view steers toward it gently. It never settles on the flat inside of the set or the empty outside. Click anywhere to dive there instead.
+
+Colour comes from the smooth (continuous) escape time, folded into bands that slowly cycle through a dark palette, from the distance estimate (light gathers along the boundary and hairlines trace it), and from an orbit trap. The iteration limit follows the depth. Frames are jittered and blended with the previous ones, reprojected as the view zooms and turns, for antialiasing, and the shared bloom softens the brightest filaments.
+
+The default, **Gilded Descent**, dives the Mandelbrot set in wine, copper and gold.
+
+![Gilded Descent at about 10^20, 10^70 and 10^160](docs/images/fractal-depths.jpg)
+
+### Fractal controls
+
+- **Click** to dive toward that point. For Julia and Newton near the top, a click picks the repelling cycle closest to it.
+- **H** hides or shows the panel. **Space** pauses, **.** steps one frame while paused.
+- **N** starts a new dive (a new seed, from the top), **R** restarts this one. **1 to 8** switch presets. **Esc** goes back to the gallery.
+
+The panel shows the depth, the iteration limit and the reference, and has the fractal, the dive (zoom speed, steering, wander, how often to choose a new target, rotation), the parameter for Julia and Newton (c or the root, its drift and speed, the cycle period to dive into), the detail (resolution, iterations per depth, iteration cap, temporal smoothing), the colour (palette, bands, cycling, filaments and their width, glow, orbit trap, interior), the look (exposure, bloom, saturation, vignette, grain) and the seed. Buttons pause, start a new dive, restart, save a PNG and copy the settings as JSON. URL parameters: `?preset=<id>`, `?seed=<n>`, `?speed=<doublings per second>`, `?warp=<seconds>` (dive ahead before the first frame) and `?ui=0`.
+
+### Fractal presets
+
+| | Preset | Fractal | Idea |
+|---|---|---|---|
+| ![](docs/images/fractal-gilded.jpg) | **Gilded Descent** (`gilded`, default) | Mandelbrot | An endless dive in wine, copper and gold, choosing its own way through the filaments. |
+| ![](docs/images/fractal-abyss.jpg) | **Abyssal** (`abyss`) | Mandelbrot | Deep sea colours: teal bands, pale hairlines and a slow turn. |
+| ![](docs/images/fractal-armada.jpg) | **Armada** (`armada`) | Burning Ship | The ship's rigging and the ghost fleets in it, in ember and ash. |
+| ![](docs/images/fractal-rabbit.jpg) | **Drifting Rabbit** (`rabbit`) | Julia | c wanders around Douady's rabbit while the dive falls through one of its repelling cycles. |
+| ![](docs/images/fractal-dendrite.jpg) | **Dendrite** (`dendrite`) | Julia | Near c = i, branching like frost, between a dendrite and dust as c drifts. |
+| ![](docs/images/fractal-lace.jpg) | **Tricorn Lace** (`lace`) | Tricorn | Mandelbrot with a mirror in it: a slow drift around one of its small copies, in jade and copper. |
+| ![](docs/images/fractal-threefold.jpg) | **Threefold** (`threefold`) | Multibrot z³ | Threefold spirals all the way down. |
+| ![](docs/images/fractal-bloom.jpg) | **Newton's Bloom** (`bloom`) | Newton | The basins of Newton's method for a drifting cubic, met at an endless chain of junctions. |
 
 ## Cellular automata
 
@@ -453,6 +494,46 @@ Measured in headless Chrome (ANGLE on Metal) on an Apple M3 Pro. Other GPU work 
 
 `window.__physicsArt.piece.stats` shows the live numbers, and `piece.gpuTimes()` measures a frame with timer queries.
 
+## How the fractal dive works
+
+### Why one piece
+
+All six fractals share the dive (target choice, steering, constant zoom in log scale), the colouring, the panel and the presets. Only the iteration differs. One piece with a picker keeps that in one place, and switching fractal keeps the palette and the look.
+
+### No precision floor: two engines
+
+A double has 53 bits, so plain iteration turns to blocks below about 10^-15. The piece uses one of two exact methods, depending on the fractal.
+
+**Perturbation (Mandelbrot, Burning Ship, Tricorn, Multibrot; `reference.ts`, `perturb.ts`, `shaders.ts`).** One reference orbit Z at the target is iterated on the CPU in BigInt fixed point (`bigfixed.ts`), with as many bits as the depth needs plus a margin (about 3.3 bits per decade). Each pixel then iterates only its small difference δ from that orbit, in floats on the GPU: δ' = 2Zδ + δ² + Δc for z² + c, and the matching formulas for the others (the Burning Ship's absolute values need a case analysis on signs). δ and Δc are far below the float range at depth, so they are stored as a mantissa and a separate exponent and renormalised as they grow. When |z| falls below |δ|, or the reference ends, the pixel rebases: δ becomes the whole z and the reference restarts from 0 (Zhuoran's method). That removes the glitches perturbation is known for, and lets one escaping reference serve the whole view. The Jacobian of the orbit is carried along, with its own exponent, for the distance estimate and its gradient. A JavaScript mirror of the shader (`perturb.ts`) drives target choice and the tests.
+
+There is no floor, only cost. The reference grows by about 3.3 bits per decade of depth, and a BigInt step costs about 0.3 µs at 256 bits, 0.7 µs at 1024 and 2 µs at 2048, so references stay cheap far past any depth a viewer reaches (at the default speed, 10^100 is about 16 minutes in and needs a reference of about 450 bits). The zoom never passes the precision of the reference in hand: it waits for the next one instead. Iteration counts rise slowly with depth, and the render resolution steps down when frames run long.
+
+**Self-similarity (Julia, Newton; `cycle.ts`).** A Julia set looks the same at every scale around a repelling periodic point p: one cycle of the map, z → f^k(z), multiplies a small offset from p by the multiplier λ = (f^k)'(p), with |λ| > 1. The dive zooms into p. To draw a pixel at depth 2^-n it skips straight past J cycles, where |λ|^J brings the offset back to a modest size (this skip is just a complex scale and rotation, folded into the view transform on the CPU), then iterates exactly by perturbation against the stored cycle until the offset is large, then plainly. Nothing ever needs more than double precision, at any depth (the tests go to 10^300). The cycle is found by Newton's method on f^k(z) − z and tracked from frame to frame as c drifts, so the view follows the moving point. Newton's method for p(z) = (z − 1)(z² + z + a) works the same way: its junction points between basins are repelling cycles too.
+
+### Choosing where to go (`target.ts`, `dive.ts`, `worker.ts`)
+
+Every few seconds the worker iterates a grid of about 30 × 48 probe points across the view. Each exterior point scores higher for boundary threading through open space around it (distance estimates under a grid spacing, but not everywhere, which would be dust), for varied escape times, for a mix of inside and outside, and for faster escapes than the rest of the view. A Gaussian on its distance from the current target keeps the path gentle, and a seeded jitter keeps dives different. The best few are walked onto the boundary: steps against the potential's gradient, a growing multiple of the distance estimate, bisecting back when a step lands inside the set. The new reference orbit is computed there, at the precision the next stretch of the dive will need. The view's offset from the reference then decays slowly, so the dive bends toward the target instead of jumping.
+
+If the view ends up nearly all interior, if no target could be walked onto the boundary, or if even the fastest escapes in view outrun a budget that grows linearly with depth, the dive backs out (zooms out slowly while choosing again). That last case is the one real limit: near parabolic points, escape times grow exponentially with depth. The Mandelbrot set has them only at cusps and bulb roots, which the dive avoids. Most of the Tricorn's boundary is parabolic arcs, so the Tricorn dive starts at one of its small copies and wanders at shallow depth (around 10^2 to 10^5), backing out whenever it meets an arc, instead of falling forever. The other three reference fractals have no such limit.
+
+### Rendering (`renderer.ts`, `shaders.ts`)
+
+The data pass writes, per pixel, the smooth escape time, the log distance estimate in pixels and the orbit trap distance into a float target. The colour pass turns those into colour (bands of the palette by escape time, light falling off with distance from the boundary, hairlines, trap highlights, dimmed where the boundary fills every pixel around, so dust reads as texture), blends with the previous frame reprojected through the zoom and turn, and hands off to the shared bloom and tone curve (`src/gl/post.ts`). The pixel offsets are jittered sub-pixel each frame on a Halton sequence, so the blend antialiases. Escape bands are measured from the view's own spread of escape times, so the colouring keeps its rhythm at every depth.
+
+### Performance
+
+Measured in headless Chrome (ANGLE on Metal) on an Apple M3 Pro, at 1440×900, with other GPU work on the machine. The data pass is timed with timer queries. The render scale is the share of the canvas resolution the data pass runs at (the panel's resolution, 0.75 by default, times the automatic step-down).
+
+| Gilded Descent at | Iteration limit | Reference | Render scale | Data pass | Frames per second |
+|---|---|---|---|---|---|
+| 10^20 | 735 | 321 bits | 0.75 | 2.6 ms | **60** |
+| 10^70 | 1,545 | 491 bits | 0.64 | 4.1 ms | 45 to 60 |
+| 10^160 | 3,423 | 786 bits | 0.37 | 3.6 ms | 54 to 60 |
+
+Choosing a target and computing a new reference takes the worker 5 to 110 ms, every 2.5 s. At the default speed the dive passes 10^25 after four minutes. It stayed sharp all the way, with no console errors. The Julia and Newton dives cost about 1 ms per frame at any depth.
+
+`window.__physicsArt.piece.stats` shows the live numbers, and `piece.gpuDataMs()` times the data pass with timer queries.
+
 ## Layout
 
 ```
@@ -471,11 +552,12 @@ src/
     galaxy/              N-body model, initial conditions, GPU passes, camera, renderer, settings, presets, panel
     interference/        array physics, arrays over time, wave medium, analytic and wave GPU passes, renderer, settings, presets, panel
     ridges/              noise terrain and motion, height and line shaders, renderer, palettes, settings, presets, panel
+    fractal/             fixed-point references, perturbation, cycles, target choice, worker, shaders, renderer, palettes, settings, presets, panel
     life/ brain/         presets for the Life-like and Generations rules
     cyclic/ elementary/  rule shaders and presets
 public/thumbnails/       one gallery thumbnail per piece
 tests/
-  unit/                  settings, presets, colour, forcing, flocking rules, gravity, array physics, ridge terrain, registry, tiles (Node)
+  unit/                  settings, presets, colour, forcing, flocking rules, gravity, array physics, ridge terrain, fractal perturbation, cycles and dives, registry, tiles (Node)
   gpu/                   solver, particle, N-body, wave, ridge and automaton numerics (headless Chrome)
 ```
 
@@ -533,6 +615,16 @@ Ridges (the GPU tests run the real shaders):
 - A line behind a taller one is hidden in the rendered picture and visible beside it, and moving a hidden line changes no pixel in front of it.
 - The height shader matches the CPU terrain to 2 × 10⁻³ in every preset.
 - The settings schema covers every leaf, every preset is valid, the presets cover every motion and every sky, and every palette is complete and dark.
+
+Fractal Dive:
+
+- Known points: the Mandelbrot set's escape counts at c = 1, 2 and 0.26, its interior points, and the basilica Julia set's.
+- The reference orbit is the same orbit as direct iteration, and perturbation matches plain double iteration at shallow depth.
+- Perturbation against direct BigInt iteration at the same point: for the Mandelbrot set, Burning Ship, Tricorn and Multibrot at 10^30, 10^60 and 10^120, the deltas agree with the exact differences to 10^-9 relative, and smooth escape times at 10^30 agree to 10^-4 (on boundary lines where the orbits stay comparable; near the Burning Ship's chaotic boundary even direct iteration at 300 and 2400 bits disagree).
+- Julia dives: cycles are found with their exact period and are repelling, and are tracked continuously as c drifts. Escape counts through the cycle engine match direct BigInt iteration at 10^30, 10^100 and 10^300 for three values of c. Newton's roots, convergence and perturbed steps are right.
+- Target choice lands within 10^-5 of the view of the boundary, never on the flat interior or the empty exterior, for every reference fractal and several seeds, and near a clicked point when there is one.
+- No precision floor: simulated dives reach 10^54 and 10^210 (Mandelbrot) and 10^36 (Burning Ship and Multibrot). The zoom never passes the reference's precision, every target on the way is on the boundary, the view still shows a spread of escape times, and escape counts at depth match direct iteration at full precision. A long Tricorn dive always shows structure and never runs away from the boundary.
+- The settings schema covers every leaf, every preset is valid with a dark ground and a steady zoom, the default is the Mandelbrot set, and between them the presets show every fractal.
 
 Cellular automata (the GPU tests run the real shaders):
 
