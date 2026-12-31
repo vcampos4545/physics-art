@@ -1,4 +1,5 @@
 import GUI from 'lil-gui';
+import { addParam, downloadBlob, openFolderTitles } from '../../lib/panel';
 import type { FluidPiece } from './piece';
 import { PRESETS, findPreset, resolvePreset } from './presets';
 import { SCHEMA } from './settings';
@@ -41,12 +42,7 @@ export class FluidPanel {
       },
       savePng: async () => {
         const blob = await piece.capture();
-        if (!blob) return;
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = `physics-art-fluid-${this.state.preset}-${piece.settings.seed}.png`;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        if (blob) downloadBlob(blob, `physics-art-fluid-${this.state.preset}-${piece.settings.seed}.png`);
       },
       copySettings: () => navigator.clipboard?.writeText(JSON.stringify(piece.settings, null, 2)),
     };
@@ -71,7 +67,7 @@ export class FluidPanel {
   private build(): GUI {
     const wasClosed = this.gui?._closed ?? false;
     const wasHidden = this.gui?._hidden ?? false;
-    const openFolders = new Set(this.gui?.foldersRecursive().filter((f) => !f._closed).map((f) => f.$title.textContent ?? '') ?? []);
+    const openFolders = openFolderTitles(this.gui);
     this.gui?.destroy();
     const gui = new GUI({ title: 'physics-art / fluid', width: 300 });
     this.gui = gui;
@@ -99,35 +95,10 @@ export class FluidPanel {
   }
 
   private addParam(parent: GUI, path: string): void {
-    const spec = SCHEMA[path];
-    const keys = path.split('.');
-    const key = keys.pop()!;
-    let obj = this.piece.settings as unknown as Record<string, unknown>;
-    for (const k of keys) obj = obj[k] as Record<string, unknown>;
-    const rebuild = 'rebuild' in spec && spec.rebuild;
-    const after = () => {
+    addParam(parent, this.piece.settings, path, SCHEMA[path], (rebuild) => {
       if (path === 'seed') this.piece.reseed();
       else if (rebuild) this.piece.rebuild();
-    };
-    switch (spec.kind) {
-      case 'number':
-        parent.add(obj, key, spec.min, spec.max, spec.step).name(spec.label).onFinishChange(after);
-        break;
-      case 'choice':
-        parent.add(obj, key, spec.options as (string | number)[]).name(spec.label).onFinishChange(after);
-        break;
-      case 'bool':
-        parent.add(obj, key).name(spec.label);
-        break;
-      case 'color':
-        parent.addColor(obj, key).name(spec.label);
-        break;
-      case 'palette': {
-        const arr = obj[key] as unknown as Record<string, string> & string[];
-        arr.forEach((_, i) => parent.addColor(arr, String(i)).name(`${spec.label} ${i + 1}`));
-        break;
-      }
-    }
+    });
   }
 
   destroy(): void {

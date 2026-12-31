@@ -1,12 +1,11 @@
-import { type GLCaps, FULLSCREEN_VS, PingPong, Program, Target, drawFullscreen, formats, makeTexture } from '../../gl/gl';
+import { type GLCaps, FULLSCREEN_VS, PingPong, Program, drawFullscreen, formats } from '../../gl/gl';
+import { PostChain } from '../../gl/post';
 import { hexToLinear } from '../../lib/color';
 import type { ParticleSystem } from './particles';
 import { TRAIL_FADE } from './shaders/particles';
-import { BLOOM_DOWN, BLOOM_UP, COMPOSITE, FINAL } from './shaders/render';
+import { COMPOSITE } from './shaders/render';
 import { BLEND_MODES, type FluidSettings, LAYER_IDS, type LayerId } from './settings';
 import type { FluidSolver } from './solver';
-
-const BLOOM_LEVELS = 6;
 
 /**
  * Image-space half of the piece: the persistent particle trail canvas, the
@@ -16,14 +15,9 @@ export class Renderer {
   width = 0;
   height = 0;
   private trail!: PingPong;
-  private compose!: Target;
-  private composeTextures: WebGLTexture[] = [];
-  private bloom: Target[] = [];
+  private readonly post: PostChain;
   private readonly fade: Program;
   private readonly composite: Program;
-  private readonly down: Program;
-  private readonly up: Program;
-  private readonly final: Program;
   private readonly layerData = new Float32Array(12);
   private readonly order = new Int32Array(3);
   private readonly positive = new Float32Array(9);
@@ -35,9 +29,7 @@ export class Renderer {
   ) {
     this.fade = new Program(gl, FULLSCREEN_VS, TRAIL_FADE, 'trail-fade');
     this.composite = new Program(gl, FULLSCREEN_VS, COMPOSITE, 'composite');
-    this.down = new Program(gl, FULLSCREEN_VS, BLOOM_DOWN, 'bloom-down');
-    this.up = new Program(gl, FULLSCREEN_VS, BLOOM_UP, 'bloom-up');
-    this.final = new Program(gl, FULLSCREEN_VS, FINAL, 'final');
+    this.post = new PostChain(gl, caps);
   }
 
   resize(width: number, height: number): void {
@@ -49,16 +41,7 @@ export class Renderer {
     this.height = height;
     this.trail = new PingPong(gl, width, height, f.accum);
     this.trail.clear();
-    this.composeTextures = [makeTexture(gl, width, height, f.rgba16), makeTexture(gl, width, height, f.rgba16)];
-    this.compose = new Target(gl, width, height, f.rgba16, this.composeTextures);
-    this.bloom = [];
-    let w = width, h = height;
-    for (let i = 0; i < BLOOM_LEVELS; i++) {
-      w = Math.max(1, w >> 1);
-      h = Math.max(1, h >> 1);
-      this.bloom.push(new Target(gl, w, h, f.rgba16));
-      if (w <= 4 || h <= 4) break;
-    }
+    this.post.resize(width, height);
   }
 
   clearTrails(): void {
@@ -123,61 +106,19 @@ export class Renderer {
       .float('uContrast', s.vorticity.contrast)
       .float('uTrailContrast', s.particles.contrast);
     gl.uniform3iv(comp.loc('uOrder'), this.order);
-    this.compose.bind();
+    this.post.target.bind();
     drawFullscreen(gl);
-
-    // ---- bloom ----
-    const down = this.down.use();
-    let src = this.composeTextures[1];
-    let sw = this.width, sh = this.height;
-    for (const level of this.bloom) {
-      down.tex('uSource', src, 0).vec2('uTexel', 1 / sw, 1 / sh);
-      level.bind();
-      drawFullscreen(gl);
-      src = level.texture;
-      sw = level.width;
-      sh = level.height;
-    }
-    const up = this.up.use();
-    gl.enable(gl.BLEND);
-    gl.blendEquation(gl.FUNC_ADD);
-    gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE);
-    gl.blendColor(0, 0, 0, 0.35 + 0.65 * s.post.bloomRadius);
-    for (let i = this.bloom.length - 1; i > 0; i--) {
-      const from = this.bloom[i];
-      up.tex('uSource', from.texture, 0).vec2('uTexel', 1 / from.width, 1 / from.height);
-      this.bloom[i - 1].bind();
-      drawFullscreen(gl);
-    }
-    gl.disable(gl.BLEND);
-
-    // ---- final ----
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
-    const fin = this.final.use();
-    fin
-      .tex('uColor', this.composeTextures[0], 0)
-      .tex('uBloom', this.bloom[0].texture, 1)
-      .vec2('uViewport', this.width, this.height)
-      .float('uExposure', s.post.exposure)
-      .float('uBloomIntensity', s.post.bloomIntensity)
-      .float('uSaturation', s.post.saturation)
-      .float('uVignette', s.post.vignette)
-      .float('uGrain', s.post.grain)
-      .float('uTime', time);
-    drawFullscreen(gl);
+    this.post.present(s.post, time);
   }
 
   private disposeTargets(): void {
     if (!this.trail) return;
     this.trail.dispose();
-    this.gl.deleteFramebuffer(this.compose.fbo);
-    for (const t of this.composeTextures) this.gl.deleteTexture(t);
-    for (const b of this.bloom) b.dispose();
   }
 
   dispose(): void {
     this.disposeTargets();
-    for (const p of [this.fade, this.composite, this.down, this.up, this.final]) p.dispose();
+    this.post.dispose();
+    for (const p of [this.fade, this.composite]) p.dispose();
   }
 }

@@ -40,3 +40,140 @@ body {
   --title-background-color: rgba(18, 19, 27, 0.92);
   backdrop-filter: blur(6px);
 }
+
+/* ---- landing page ---------------------------------------------------- */
+
+body.is-landing {
+  overflow: auto;
+  background:
+    radial-gradient(ellipse 70% 45% at 25% 0%, rgba(30, 44, 70, 0.35), transparent 70%),
+    #05060b;
+}
+
+body.is-landing #app {
+  position: static;
+  min-height: 100%;
+}
+
+.landing {
+  --ink: #e9e2d4;
+  --muted: #8f8a82;
+  --accent: #e3a857;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: clamp(2.5rem, 7vh, 5.5rem) clamp(1.25rem, 4vw, 3rem) 4rem;
+  color: var(--ink);
+  font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+.landing header {
+  margin-bottom: clamp(2rem, 5vh, 3.5rem);
+}
+
+.landing h1 {
+  margin: 0 0 0.5rem;
+  font: 400 clamp(2rem, 4vw, 2.9rem) / 1.1 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  letter-spacing: 0.01em;
+}
+
+.landing header p {
+  margin: 0;
+  max-width: 34rem;
+  color: var(--muted);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: clamp(1.25rem, 2.5vw, 2rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tile {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  outline: none;
+}
+
+.tile-image {
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #0b0d14;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 18px 40px -24px rgba(0, 0, 0, 0.9);
+  transition: box-shadow 0.35s ease;
+}
+
+.tile-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: brightness(0.88) saturate(0.95);
+  transform: scale(1.001);
+  transition: transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1), filter 0.5s ease;
+}
+
+.tile:hover .tile-image img,
+.tile:focus-visible .tile-image img {
+  filter: brightness(1.05) saturate(1.05);
+  transform: scale(1.04);
+}
+
+.tile:hover .tile-image,
+.tile:focus-visible .tile-image {
+  box-shadow: 0 0 0 1px rgba(227, 168, 87, 0.45), 0 22px 50px -22px rgba(0, 0, 0, 0.95);
+}
+
+.tile-caption {
+  padding: 0.9rem 0.15rem 0;
+}
+
+.tile-caption h2 {
+  margin: 0 0 0.25rem;
+  font: 400 1.25rem/1.3 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  transition: color 0.3s ease;
+}
+
+.tile:hover h2,
+.tile:focus-visible h2 {
+  color: var(--accent);
+}
+
+.tile-caption p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/* ---- the way back from a full-screen piece --------------------------- */
+
+.home-link {
+  position: fixed;
+  top: 14px;
+  left: 16px;
+  z-index: 10;
+  padding: 6px 11px;
+  border-radius: 4px;
+  background: rgba(10, 11, 16, 0.55);
+  backdrop-filter: blur(6px);
+  color: #d9d2c4;
+  font: 13px/1 ui-sans-serif, system-ui, -apple-system, sans-serif;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+.home-link.awake,
+.home-link:hover,
+.home-link:focus-visible {
+  opacity: 0.85;
+}
+
+.home-link:hover {
+  color: #e3a857;
+}
