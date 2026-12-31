@@ -14,6 +14,7 @@ The page opens on a gallery with one tile per piece. Click a tile to open that p
 | **Interference** | `interference` | Phased arrays of coherent emitters steering, focusing and twisting beams that interfere, in open space or through slits, lenses, crystals and cavities. |
 | **Ridges** | `ridges` | Luminous ridge lines of layered Perlin noise, each hiding the ones behind it: a flight over mountains, dunes in the wind, a sea at night. |
 | **Fractal Dive** | `fractal` | A slow, endless zoom into the Mandelbrot set, the Burning Ship, the Tricorn, the cubic Multibrot, drifting Julia sets and Newton's method, with no precision floor. |
+| **Morphogenesis** | `morphogenesis` | Reaction-diffusion tissue growing from a few seeds: dividing cells, coral, labyrinths and fur, lit as a living relief. |
 | **Life** | `life` | Conway's Game of Life and other Life-like rules, as glowing cells with fading trails. |
 | **Cyclic** | `cyclic` | A cyclic cellular automaton: noise that organises itself into turning spirals. |
 | **Brian's Brain** | `brain` | Brian's Brain and other "Generations" rules: cells that fire, rest and recover. |
@@ -250,6 +251,43 @@ The panel shows the depth, the iteration limit and the reference, and has the fr
 | ![](docs/images/fractal-lace.jpg) | **Tricorn Lace** (`lace`) | Tricorn | Mandelbrot with a mirror in it: a slow drift around one of its small copies, in jade and copper. |
 | ![](docs/images/fractal-threefold.jpg) | **Threefold** (`threefold`) | Multibrot z³ | Threefold spirals all the way down. |
 | ![](docs/images/fractal-bloom.jpg) | **Newton's Bloom** (`bloom`) | Newton | The basins of Newton's method for a drifting cubic, met at an endless chain of junctions. |
+
+## Morphogenesis
+
+Tissue that grows. Two chemicals react and diffuse over a grid on the GPU (the Gray-Scott model): a substrate is fed in everywhere, an activator feeds on it and is removed. Depending on the feed and kill rates the activator forms spots that divide, coral, labyrinths, stripes or wandering worms. The concentration is drawn as a material, not a heat map: a relief lit from the side, with soft shadows, a sheen, light passing through its thin margins and a thin luminous contour along its edge.
+
+![Nacre, the default preset, three and a half minutes in](docs/images/morphogenesis-nacre.jpg)
+
+What keeps it alive:
+
+- **Tissues that meet.** Feed and kill vary slowly across the canvas and in time. Feed sweeps along the saddle-node line of the model, where patterns live, so one region forms dividing cells, the next labyrinths and the next coral, and the borders between them move as the regions drift.
+- **Clearings.** Drifting regions where the kill rate rises until the tissue dies back, leaving dark space. When a clearing moves on, the tissue around it grows back in, and the colour shows how young it is.
+- **Growth from seeds.** A run starts dark, from a few seeds, a ring or a field of specks, and spreads into the empty canvas. Drag to plant more, to disturb the pattern or to erase it.
+- **Homeostasis.** The piece measures itself a few times a second. If the tissue thins out it lowers the kill rate a little, if it fills the canvas it raises it, if the pattern goes still the regions drift faster, and if everything dies it plants a few new seeds. All of it is slow and gradual, so there are no resets or pops.
+- **Flow and scale.** Diffusion can follow a flow field (curl noise, whorls around drifting centres, or one slowly turning direction), which combs the pattern into fur, fingerprints or banded stone. The pattern scale can also vary over the canvas.
+
+The default, **Nacre**, grows from nine seeds into dividing cells and labyrinths in pearl and steel blue with amber contours, and keeps changing for as long as it runs: in the tests, about half the canvas changes from one minute to the next after ten minutes.
+
+### Morphogenesis controls
+
+- **Drag** to seed, disturb or erase (choose in the Seeding folder).
+- **H** hides or shows the panel. **Space** pauses, **.** steps one frame while paused.
+- **R** restarts from the first seeds, **N** restarts with a new seed. **1 to 8** switch presets. **Esc** goes back to the gallery.
+
+The panel has the reaction (feed, kill, diffusion, Dv / Du), the growth (pattern scale, speed, variation across the canvas, region size, drift in time, clearings, scale variation, keep alive), the flow (anisotropy, field, size, turning), the seeding (how it starts, number of seeds, what dragging does, brush size), the light (direction, height, relief, specular, fill), the material (palette, finish: satin, lacquer, wax or glass, colour by age, rate of change, depth or tissue, contour edges and level, translucent depth), the look (exposure, glow, saturation, vignette, grain) and the seed. Buttons pause, restart, reseed, save a PNG and copy the settings as JSON. URL parameters: `?preset=<id>`, `?seed=<n>`, `?warmup=<seconds>` (grow ahead before the first frame) and `?ui=0`.
+
+### Morphogenesis presets
+
+| | Preset | Regime | Idea |
+|---|---|---|---|
+| ![](docs/images/morphogenesis-nacre.jpg) | **Nacre** (`nacre`, default) | mixed | Seeds grow into tissues that meet and turn into each other, with clearings that close again. |
+| ![](docs/images/morphogenesis-coral.jpg) | **Ember Coral** (`coral`) | coral | Branching coral in lacquered red, its moving parts glowing hot, grown from a ring. |
+| ![](docs/images/morphogenesis-whorl.jpg) | **Whorl** (`whorl`) | stripes, whorl flow | Ridges around drifting centres, like fingerprints, in warm bone and wax. |
+| ![](docs/images/morphogenesis-malachite.jpg) | **Malachite** (`malachite`) | stripes, parallel flow | Bands combed along one slowly turning direction, like banded stone or a coat. |
+| ![](docs/images/morphogenesis-mitosis.jpg) | **Mitosis** (`mitosis`) | dividing spots | Glassy cells dividing into the dark from four seeds, in deep sea blues. |
+| ![](docs/images/morphogenesis-worms.jpg) | **Orchid Worms** (`worms`) | worms | Worms that wriggle, split and pinch off, in orchid and rose. |
+| ![](docs/images/morphogenesis-lichen.jpg) | **Lichen** (`lichen`) | spots and labyrinths | Crusts spreading from many specks, small in places and large in others, on dark stone. |
+| ![](docs/images/morphogenesis-turbulence.jpg) | **Turbulence** (`turbulence`) | chaotic | Tissue that never settles: it wanders, breaks, curls into rings and rejoins. |
 
 ## Cellular automata
 
@@ -534,6 +572,37 @@ Choosing a target and computing a new reference takes the worker 5 to 110 ms, ev
 
 `window.__physicsArt.piece.stats` shows the live numbers, and `piece.gpuDataMs()` times the data pass with timer queries.
 
+## How the morphogenesis works
+
+### The model (`src/pieces/morphogenesis/model.ts`, `shaders.ts`)
+
+Gray-Scott: ∂u/∂t = Du ∇²u − uv² + F(1 − u) and ∂v/∂t = Dv ∇²v + uv² − (F + k)v, with Du = 1 and Dv = 0.5 in grid units by default, the scaling of the classic regime maps. The state lives in an RGBA32F texture (u, v, the age of the tissue and a running mean of how fast v changes) and is stepped with explicit Euler, several substeps a frame, in a fragment shader. The edges are closed (no flux), so the pattern meets the frame the way it meets a wall.
+
+Diffusion is a nine-point isotropic Laplacian blended with a second difference along the flow, taken from bilinear samples at ±t inside the same 3×3 neighbourhood, so it costs no extra texture reads. Both are written as sums of differences from the centre cell, so a uniform field gives exactly zero. The largest eigenvalue of the blend is 1.6 for the isotropic part and 2.4 for the directional part, and the time step keeps Du times that bound under 1.7 (the explicit limit is 2). A frame splits its time into equal steps no longer than that, at most 64; past the cap the piece slows down rather than taking an unstable step.
+
+Once a frame a parameter pass writes feed, kill, a diffusion multiplier (pattern scale ∝ √D) and the flow angle for every cell, from the shared Perlin noise (`src/lib/noise.ts`) uploaded as the seed's permutation table. Its noise time is accumulated, so changing the drift never jumps.
+
+### Staying alive
+
+Every 400 time units a reduction pass averages v, v², the tissue share and the rate of change over 16×16 blocks. In the live piece the blocks are read back through a pixel buffer and a fence, a frame or two later, so the GPU never stalls. A controller nudges a global offset on the kill rate by at most 0.0045 when the tissue share leaves 8% to 82% (leaving first seeds alone while they still spread), speeds up the drift while the pattern is frozen, and replants three seeds when the canvas is empty. Tests and `?warmup` read the blocks at once, so a seed always grows the same piece.
+
+### The material (`renderer.ts`)
+
+A surface pass at grid resolution stores a lightly smoothed v, its Sobel gradient and the colour coordinate in a filterable half-float texture. The material pass reads it with cubic B-spline filtering (four bilinear taps), so the relief and its highlights stay smooth at any magnification. Normals come from the gradient scaled by the relief; a short march toward the light gives soft cast shadows; diffuse, fill and a Blinn-Phong sheen with Fresnel are set by the finish. Thick tissue is a deeper, more saturated version of its colour, the thin margins let light through, and the contour is drawn at a fixed level of v with a width of about one pixel, using the gradient to convert to screen distance. The contour and the highlights feed the shared bloom.
+
+### Performance
+
+Measured in headless Chrome (ANGLE on Metal) on an Apple M3 Pro, with other GPU work sharing the machine. GPU times are minima over timer queries of 20 frames.
+
+| Preset | Grid × substeps | GPU per frame, 1440×900 | GPU per frame, 2560×1600 |
+|---|---|---|---|
+| **Nacre (default)** | 450×281 × 15 | 3.0 to 7.7 ms | 5.7 ms |
+| Malachite (anisotropic) | 514×321 × 19 | 4.8 ms | 6.8 ms |
+| Turbulence | 480×300 × 16 | 3.5 ms | 6.2 ms |
+| Lichen | 554×346 × 14 | 4.1 ms | |
+
+The default ran at 60 fps (57.7 to 60.0 over 600 frames, 95th percentile frame 16.8 ms) at 1440×900 in chrome-devtools-axi. In later runs the shared headless browser capped animation frames at 30 fps for every piece, Ridges included, while the GPU time stayed as above. `window.__physicsArt.piece.stats` shows the live numbers (frame rate, substeps, grid, tissue share, the controller's kill offset), and `piece.gpuTimes()` measures a frame with timer queries.
+
 ## Layout
 
 ```
@@ -553,12 +622,13 @@ src/
     interference/        array physics, arrays over time, wave medium, analytic and wave GPU passes, renderer, settings, presets, panel
     ridges/              noise terrain and motion, height and line shaders, renderer, palettes, settings, presets, panel
     fractal/             fixed-point references, perturbation, cycles, target choice, worker, shaders, renderer, palettes, settings, presets, panel
+    morphogenesis/       Gray-Scott model and controller, GPU simulation, material shader, renderer, palettes, settings, presets, panel
     life/ brain/         presets for the Life-like and Generations rules
     cyclic/ elementary/  rule shaders and presets
 public/thumbnails/       one gallery thumbnail per piece
 tests/
-  unit/                  settings, presets, colour, forcing, flocking rules, gravity, array physics, ridge terrain, fractal perturbation, cycles and dives, registry, tiles (Node)
-  gpu/                   solver, particle, N-body, wave, ridge and automaton numerics (headless Chrome)
+  unit/                  settings, presets, colour, forcing, flocking rules, gravity, array physics, ridge terrain, fractal perturbation, cycles and dives, reaction-diffusion model and controller, registry, tiles (Node)
+  gpu/                   solver, particle, N-body, wave, ridge, reaction-diffusion and automaton numerics (headless Chrome)
 ```
 
 Each piece is a folder under `src/pieces/` that exports a `PieceDefinition`. To add one, add its folder, list it in `src/pieces/registry.ts` and put a 16:10 JPEG thumbnail at `public/thumbnails/<id>.jpg`. The tests check that every piece has one.
@@ -625,6 +695,17 @@ Fractal Dive:
 - Target choice lands within 10^-5 of the view of the boundary, never on the flat interior or the empty exterior, for every reference fractal and several seeds, and near a clicked point when there is one.
 - No precision floor: simulated dives reach 10^54 and 10^210 (Mandelbrot) and 10^36 (Burning Ship and Multibrot). The zoom never passes the reference's precision, every target on the way is on the boundary, the view still shows a spread of escape times, and escape counts at depth match direct iteration at full precision. A long Tricorn dive always shows structure and never runs away from the boundary.
 - The settings schema covers every leaf, every preset is valid with a dark ground and a steady zoom, the default is the Mandelbrot set, and between them the presets show every fractal.
+
+Morphogenesis (the GPU tests run the real shaders):
+
+- The uniform state with no activator stays exactly unchanged after 400 time units, with the default preset's varying fields and strong anisotropy.
+- A seeded spot more than triples its area with pattern-forming rates (mitosis, coral, maze, spots) and dies out completely (v below 10⁻³) with decaying ones.
+- Anisotropic diffusion combs stripes along the flow: across the flow, v varies more than three times as much as along it (measured 6.3).
+- Values stay finite and in range, with no grid-scale ringing, over 20,000 time units at every corner of the panel's feed and kill range, with the largest and smallest diffusion, ratio, anisotropy, variation, clearings, scale variation and speed. At the explicit limit the pattern is smooth, and 5% past it the grid rings, so the stable step's bound is tight.
+- The default preset, controller included, gives identical states for the same seed and a different piece for another.
+- After ten minutes the default covers between 10% and 85% of the canvas, v is far from uniform, and every minute more than 10% of the canvas changes (measured about half).
+- The known regimes sit just over the saddle-node line, the stable step and the substeps stay within the limit, the controller moves the kill rate the right way, slowly and within its bound, reseeds an empty canvas at most once per interval and leaves spreading seeds alone, and seeds are deterministic.
+- The settings schema covers every leaf and matches the ranges the shader is tested at, every preset is valid with its own palette and rates, between them the presets use every finish, flow, colouring and start, and every palette is dark and brightens up its ramp.
 
 Cellular automata (the GPU tests run the real shaders):
 
