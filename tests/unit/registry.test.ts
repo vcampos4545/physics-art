@@ -7,9 +7,9 @@ import { PIECES, findPiece } from '../../src/pieces/registry';
 const publicDir = fileURLToPath(new URL('../../public/', import.meta.url));
 
 describe('registry', () => {
-  test('lists the fluid, the flocking, the galaxy and the cellular automata, with unique URL-safe ids', () => {
+  test('lists the fluid, the flocking, the galaxy, the interference and the cellular automata, with unique URL-safe ids', () => {
     const ids = PIECES.map((p) => p.id);
-    expect(ids).toEqual(['fluid', 'flocking', 'galaxy', 'life', 'cyclic', 'brain', 'elementary']);
+    expect(ids).toEqual(['fluid', 'flocking', 'galaxy', 'interference', 'life', 'cyclic', 'brain', 'elementary']);
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of ids) expect(id).toMatch(/^[a-z][a-z0-9-]*$/);
   });

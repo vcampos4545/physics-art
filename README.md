@@ -11,6 +11,7 @@ The page opens on a gallery with one tile per piece. Click a tile to open that p
 | **Fluid** | `fluid` | A layered 2D fluid: dye, particle trails and vorticity glow. |
 | **Flocking** | `flocking` | Thousands of boids with predators, obstacles, several species and currents, painting their paths as fading strokes. |
 | **Galaxy** | `galaxy` | Galaxies in collision: a self-gravitating N-body system of tens of thousands of stars in dark halos, seen from a slowly orbiting camera. |
+| **Interference** | `interference` | Phased arrays of coherent emitters steering, focusing and twisting beams that interfere, in open space or through slits, lenses, crystals and cavities. |
 | **Life** | `life` | Conway's Game of Life and other Life-like rules, as glowing cells with fading trails. |
 | **Cyclic** | `cyclic` | A cyclic cellular automaton: noise that organises itself into turning spirals. |
 | **Brian's Brain** | `brain` | Brian's Brain and other "Generations" rules: cells that fire, rest and recover. |
@@ -134,6 +135,37 @@ The panel has the scenario (spiral, barred, flyby, merger, ring, group), the sta
 | ![](docs/images/galaxy-gathering.jpg) | **Gathering** (`gathering`) | group, 131k stars | Four galaxies of different sizes, each in its own colour, falling together and merging. |
 | ![](docs/images/galaxy-long-exposure.jpg) | **Long Exposure** (`long-exposure`) | merger | The collision in silver with light trails, as on a plate exposed for an age. Stars coloured by speed. |
 | ![](docs/images/galaxy-doppler.jpg) | **Doppler** (`doppler`) | merger, edge-on | Each star tinted by its motion along the line of sight: approaching cool, receding warm. |
+
+## Interference
+
+Phased arrays: rows, rings and scatters of coherent point emitters, each driven with its own phase so that their waves add up in one direction and cancel in others. The same physics steers radar and ultrasound beams. Each array sweeps its beam, focuses it on a point that wanders, and slowly changes its element count, its spacing in wavelengths and its wavelength. When the spacing drifts past half a wavelength, grating lobes (copies of the main beam) bloom beside it. Arrays at different frequencies sing in their own colours. Arrays in unison interfere with each other into lattices where their beams cross. Some presets run the time-domain wave equation instead, so waves reflect off walls, diffract through slits, bend in a lens and scatter off a crystal.
+
+![Chorus, the default preset](docs/images/interference-chorus.jpg)
+
+The default, **Chorus**, is three arrays tuned a major triad apart (frequencies 4:5:6), one in each colour. They turn slowly around the centre while their focused beams sweep, cross and part, so the picture never repeats.
+
+### Interference controls
+
+- **Drag** to focus every array on the pointer. Let go and they return to their own paths.
+- **Shift-click** places a point source (up to 8) in phase with the first array. **C** clears them.
+- **H** hides or shows the panel. **Space** pauses, **.** steps one frame while paused.
+- **R** restarts, **N** restarts with a new seed. **1 to 9** switch presets. **Esc** goes back to the gallery.
+
+The panel has the scene (one array at the side or on the horizon, two facing, three in a triangle, a ring, a random scatter) and the solver (analytic or wave). Then the arrays: elements, spacing in wavelengths, taper, steering angle, sweep and its period, focus distance, vortex charge, how much they breathe, and how fast they orbit. The waves: wavelength, frequency, the chord of frequency ratios (unison, octave, fifth, triad, tritone) and a slow chirp. The wave medium: open, slits (count, width, spacing), a stadium cavity, a lens or a crystal, plus loss. The rendering: beams (time-averaged intensity), ripples (the instantaneous field) and their sharpness, wavefront lines, intensity contours every 3 dB, colour by phase, dynamic range, gain, persistence, emitters and walls. Then the field resolution, the time speed and the finish (palette, exposure, bloom, saturation, vignette, grain). Buttons pause, restart, reseed, save a PNG, copy the settings as JSON and clear placed sources. URL parameters: `?preset=<id>`, `?seed=<n>`, `?warmup=<seconds>` and `?ui=0`.
+
+### Interference presets
+
+| | Preset | Solver | Idea |
+|---|---|---|---|
+| ![](docs/images/interference-chorus.jpg) | **Chorus** (`chorus`, default) | analytic | Three arrays a major triad apart, each in its own colour, sweeping focused beams that cross and part while the arrays slowly turn. |
+| ![](docs/images/interference-searchlight.jpg) | **Searchlight** (`searchlight`) | analytic | One long array on the horizon sweeping its beam. As the spacing drifts past half a wavelength, grating lobes bloom beside it. Intensity contours every 3 dB. |
+| ![](docs/images/interference-vortex.jpg) | **Vortex** (`vortex`) | analytic | A ring whose phase winds three times around it: spiral wavefronts, coloured by phase, around a dark core. |
+| ![](docs/images/interference-speckle.jpg) | **Time Reversal** (`speckle`) | analytic | Fifty emitters scattered at random, phased so that their waves meet at one wandering point: a sharp focus in a field of speckle, leaving a trail. |
+| ![](docs/images/interference-moire.jpg) | **Moiré** (`moire`) | analytic | Two small arrays a fifth apart, drawn only as wavefront lines. A slow chirp breathes the spacing of the lines. |
+| ![](docs/images/interference-slits.jpg) | **Double Slit** (`slits`) | wave | A beam meets a wall with two slits and fans out into fringes. |
+| ![](docs/images/interference-resonance.jpg) | **Resonance** (`resonance`) | wave | A ring inside a reflecting stadium. Echoes pile up into standing waves. |
+| ![](docs/images/interference-lens.jpg) | **Lens** (`lens`) | wave | A broad beam passes through a slow glass lens and narrows to a focus. |
+| ![](docs/images/interference-crystal.jpg) | **Crystal** (`crystal`) | wave | A steered beam strikes a hexagonal lattice of rods and scatters into the Bragg directions. |
 
 ## Cellular automata
 
@@ -319,6 +351,38 @@ Frame rate held in a live run (one step per frame), with other GPU work competin
 
 The default holds 60 frames per second at about half the GPU's capacity, and still does with other work competing for it. Beyond about 131k stars the cost of N × M takes over. At the largest count, fewer sources (the panel goes down to 1024) trade some smoothness of the disk for speed. `window.__physicsArt.piece.stats` shows the live numbers, and `piece.gpuTimes()` measures a step and a frame with timer queries.
 
+## How the interference works
+
+### Arrays (`src/pieces/interference/arrays.ts`, `physics.ts`)
+
+Each array is a set of point emitters with a position, an amplitude and a drive phase. To steer a beam to an angle θ from broadside, element n is driven a phase k d n sin θ behind its neighbour (k = 2π/λ, d the spacing), so the wavefronts leave in step in that direction: the main lobe is where sin θ = Δφ / (k d). To focus on a point, every element is advanced by its distance to the point, so all the waves arrive there in phase. A ring whose phase winds m times around it is an optical vortex: its field has a phase singularity at the centre and spiral wavefronts. Weights can be tapered with a Hann window, which trades a wider beam for lower side lobes. Every slow change (sweep, focus path, element count, spacing, wavelength, orbit) is a pure function of time and seed, drawn from the shared noise in `src/lib/noise.ts`. A fractional element count fades the last element in, so nothing jumps.
+
+### The analytic solver (`gpu.ts`, `shaders.ts`)
+
+The field of point sources in open 2D space is a sum, exact per pixel: A = Σ aₙ s(rₙ) exp(i(φ(t − rₙ/c) + φₙ)), where s(r) = 1/√(1 + r/λ) is the cylindrical falloff (√(λ/r) far from a source). A fragment shader evaluates it for up to three frequency bands at once into half-float textures, with the emitters in a uniform buffer. The result is complex: its real part is the instantaneous field and its squared modulus the time-averaged intensity. A chirp sweeps each band's frequency slowly, and the retarded phase φ(t − r/c) makes the wavefronts bunch and stretch as the sweep travels outwards.
+
+### The wave solver
+
+The scalar wave equation u_tt = c²∇²u runs on a grid of one cell per field texel (450 rows by default), leapfrog in time with the five-point Laplacian, at Courant number 0.5. The leapfrog is stable up to 1/√2. Each cell stores c² (zero in walls, 1/n² in the lens) and a damping that rises through absorbing sponge layers at open edges. Emitters are soft sources: small gaussians driven at their phase, with a strength that matches the analytic field's amplitude. To recover a complex field from the real one, each band is demodulated like a lock-in amplifier: I = ⟨u cos θ⟩ and Q = ⟨u sin θ⟩ averaged over three periods, where θ is the drive phase, which gives A = 2(I − iQ) e^{iθ}. Both solvers therefore hand the same kind of texture to the renderer. The simulation can run several steps a frame, and the steady field is drawn at a phase that turns at the set frequency in real time, like a stroboscope, so the crests still glide slowly.
+
+### Rendering (`renderer.ts`)
+
+Intensity is mapped in decibels over a set dynamic range, so beams, side lobes and speckle all read at once. Layers add per band in the band's colour, or in a colour cycled by the local phase: the glowing beams (intensity), the ripples (the crests of the instantaneous field), thin wavefront lines (lines of equal phase, anti-aliased from the field's own derivatives), and topographic lines every 3 dB. The frame blends over the last for a slow fade, the emitters are drawn as soft points, and the shared bloom and finishing pass (`src/gl/post.ts`) does the rest.
+
+### Performance
+
+Measured in headless Chrome (ANGLE on Metal) on an Apple M3 Pro. Other GPU work shared the machine, so GPU times are minima over timer queries and the frame rates are what a run actually held.
+
+| Preset | Canvas | Field | Frames per second | GPU per frame (min) |
+|---|---|---|---|---|
+| **Chorus (default)**, 87 emitters in 3 bands | 1440×900 | 960×600 | **60** | 5.4 ms |
+| **Chorus (default)** | 2560×1600 | 960×600 | **60** | 11.6 ms |
+| Vortex, 19 emitters | 2560×1600 | 960×600 | 60 | 10.6 ms |
+| Time Reversal, 47 emitters | 1440×900 | 960×600 | 60 | 5.5 ms |
+| Double Slit (wave solver, 3 steps a frame) | 1440×900 | 720×450 | 60 | 3.5 ms, plus 0.68 ms a step |
+
+The analytic sum itself costs well under a millisecond. Most of a frame goes into the full-resolution composite and the shared bloom chain. `window.__physicsArt.piece.stats` shows the live numbers, and `piece.gpuTimes()` measures a frame (and a wave step) with timer queries.
+
 ## Layout
 
 ```
@@ -335,12 +399,13 @@ src/
     fluid/               solver, particles, renderer, forcing, settings, presets, panel
     flocking/            boids, spatial grid, environment, renderer, settings, presets, panel
     galaxy/              N-body model, initial conditions, GPU passes, camera, renderer, settings, presets, panel
+    interference/        array physics, arrays over time, wave medium, analytic and wave GPU passes, renderer, settings, presets, panel
     life/ brain/         presets for the Life-like and Generations rules
     cyclic/ elementary/  rule shaders and presets
 public/thumbnails/       one gallery thumbnail per piece
 tests/
-  unit/                  settings, presets, colour, forcing, flocking rules, gravity, registry, tiles (Node)
-  gpu/                   solver, particle, N-body and automaton numerics (headless Chrome)
+  unit/                  settings, presets, colour, forcing, flocking rules, gravity, array physics, registry, tiles (Node)
+  gpu/                   solver, particle, N-body, wave and automaton numerics (headless Chrome)
 ```
 
 Each piece is a folder under `src/pieces/` that exports a `PieceDefinition`. To add one, add its folder, list it in `src/pieces/registry.ts` and put a 16:10 JPEG thumbnail at `public/thumbnails/<id>.jpg`. The tests check that every piece has one.
@@ -377,6 +442,17 @@ Galaxy (the GPU tests run the real shaders):
 - With halo friction, two galaxies on a merger orbit sink together, momentum stays conserved and energy only falls.
 - Every scenario starts with its centre of mass at rest, sources first and every population present. A parabolic encounter has zero orbital energy and the requested pericentre.
 - The settings schema covers every leaf, every preset resolves to valid settings with a dark ground, and every palette is complete.
+
+Interference (the GPU tests run the real shaders):
+
+- Steering: for 8 to 33 elements at λ/4 and λ/2 spacing, the far-field peak lands where sin θ = Δφ / (k d), to 10⁻³ rad. The piece's own arrays point their beam at the set steering angle, to 0.05°, and focusing phases bring every element in phase at the focal point.
+- Grating lobes: up to λ/2 spacing there is none at any steering angle (every other lobe below −10 dB). Past it, a lobe as strong as the main beam appears where sin θ = sin θ₀ − λ/d. At 60° of steering it enters once d > λ/(1 + sin 60°).
+- Side lobes: a uniform array of 16, 32 or 64 elements has its first side lobes between −13.6 and −12.9 dB (64 elements: −13.26 dB). A Hann taper takes them below −28 dB.
+- Two in-phase sources cancel where their paths differ by λ/2, 3λ/2 or 5λ/2, leaving only the slight difference in their falloff, and add fully where the paths differ by λ.
+- The wave step is stable at Courant number 0.7 (energy kept to 10⁻³ over 3000 steps on the CPU, bounded over 4000 on the GPU) and blows up just over the 1/√2 limit. A plane wave at 16 cells per wavelength travels at 0.9952 c, within 1% of c and matching the dispersion relation to 10⁻⁶.
+- The GPU matches the CPU: the analytic field to 6 × 10⁻⁴ of its largest value (half-float storage), the wave step with walls and sponge to 10⁻⁴. A driven source, demodulated by the lock-in, has the 2D far-field amplitude √(λ/r) to within 6% (1.5 to 2.5 wavelengths out) and the right wavelength (16.05 cells for 16).
+- The slit wall is solid except for openings of the set width; the cavity has walls and no sponge; the lens is slow glass. Arrays stay inside the emitter budget and drift smoothly from frame to frame; a fractional element count fades in.
+- The settings schema covers every leaf, every preset resolves to valid settings with a dark ground, the presets cover both solvers, every medium and every scene, and every palette is complete.
 
 Cellular automata (the GPU tests run the real shaders):
 
