@@ -12,11 +12,9 @@
 // no flow (free-slip walls); the faces at i == nx and j == ny are implicit.
 // Velocities are stored in domain units per second.
 
-export const PRECISION = /* glsl */ `#version 300 es
-precision highp float;
-precision highp int;
-precision highp sampler2D;
-`;
+import { GLSL_PRECISION } from '../../../gl/gl';
+
+export const PRECISION = GLSL_PRECISION;
 
 export const GRID = /* glsl */ `
 uniform sampler2D uVelocity;

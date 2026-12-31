@@ -3,13 +3,6 @@ import { FluidPanel } from './gui';
 import { FluidPiece } from './piece';
 import { DEFAULT_PRESET_ID, PRESETS, findPreset, resolvePreset } from './presets';
 
-declare global {
-  interface Window {
-    /** Debug handle for the running piece (stats, settings, presets). */
-    __physicsArt?: { piece: FluidPiece; panel: FluidPanel | null };
-  }
-}
-
 export const fluidPiece: PieceDefinition = {
   id: 'fluid',
   title: 'Fluid',

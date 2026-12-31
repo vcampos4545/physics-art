@@ -37,6 +37,13 @@ export function createContext(
   return { gl, caps };
 }
 
+/** Header for every fragment shader in the series. */
+export const GLSL_PRECISION = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+`;
+
 export const FULLSCREEN_VS = /* glsl */ `#version 300 es
 precision highp float;
 out vec2 vUv;

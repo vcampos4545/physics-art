@@ -1,9 +1,17 @@
+import { brainPiece } from './brain';
+import { cyclicPiece } from './cyclic';
+import { elementaryPiece } from './elementary';
 import { fluidPiece } from './fluid';
+import { lifePiece } from './life';
 import type { PieceDefinition } from './types';
 
-/** Every piece in the series. The first one is shown when no ?piece= is given. */
-export const PIECES: readonly PieceDefinition[] = [fluidPiece];
+/**
+ * Every piece in the series, in the order the landing page shows them. Each
+ * one also needs a thumbnail at public/thumbnails/<id>.jpg.
+ */
+export const PIECES: readonly PieceDefinition[] = [fluidPiece, lifePiece, cyclicPiece, brainPiece, elementaryPiece];
 
-export function findPiece(id: string | null): PieceDefinition {
-  return PIECES.find((p) => p.id === id) ?? PIECES[0];
+/** The piece with this id, or null (the landing page) for none or an unknown id. */
+export function findPiece(id: string | null): PieceDefinition | null {
+  return PIECES.find((p) => p.id === id) ?? null;
 }

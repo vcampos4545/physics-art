@@ -10,3 +10,10 @@ export interface PieceDefinition {
 export interface PieceInstance {
   dispose(): void;
 }
+
+declare global {
+  interface Window {
+    /** Debug handle for the running piece (its stats, settings and panel). */
+    __physicsArt?: { piece: object; panel: object | null };
+  }
+}
